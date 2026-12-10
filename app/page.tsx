@@ -3,7 +3,7 @@ import logo from '../public/brandmark.png';
 
 export default function Home() {
   return (
-    <main>
+    <main className="foundation-page">
       <header>
         <Image src={logo} alt="" width={36} height={36} priority />
         <span>ScamTracker</span>
