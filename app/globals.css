@@ -1,5 +1,3 @@
-/* Hallmark: Smoke-test screen using the approved ScamTracker palette. */
-/* Keep the opening screen readable at 360px with the approved brandmark. */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -53,12 +51,10 @@
 }
 
 html, body { overflow-x: clip; }
-.foundation-page { max-width: 70rem; margin-inline: auto; padding-inline: clamp(1.25rem, 6vw, 5rem); }
-.foundation-page header { display: flex; align-items: center; gap: .75rem; min-height: 5rem; border-bottom: 1px solid var(--border); font-weight: 700; }
-.foundation-page header img { object-fit: contain; }
-.foundation-page section { padding-block: clamp(4rem, 15vw, 9rem); }
-.foundation-page h1 { font-size: clamp(2.6rem, 8vw, 6rem); font-weight: 750; line-height: 1.03; letter-spacing: -.05em; max-width: 13ch; overflow-wrap: break-word; min-width: 0; }
-.foundation-page p { margin-top: 1.5rem; max-width: 40ch; font-size: 1.125rem; color: var(--muted-foreground); }
+.brand-link { display: inline-flex; align-items: center; gap: .62rem; width: fit-content; min-height: 44px; font-size: 1.2rem; font-weight: 730; letter-spacing: -.035em; }
+.brand-mark { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 9px; background: var(--brand-soft-teal); }
+.brand-name-accent { color: var(--primary); }
+.brand-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 
 @theme inline {
   --font-sans: "Inter Variable", Inter, system-ui, sans-serif;

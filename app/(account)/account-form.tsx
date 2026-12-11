@@ -1,0 +1,98 @@
+'use client';
+
+import { type FormEvent, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { KeyRound, LockKeyhole, LogIn, UserRoundPlus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { AccountHeading } from './account-heading';
+import { AccountInput } from './account-input';
+
+const fields = {
+  name: { label: 'Alias', type: 'text', autocomplete: 'nickname' },
+  email: { label: 'Email', type: 'email', autocomplete: 'email' },
+  password: { label: 'Kata sandi', type: 'password', autocomplete: 'current-password' },
+  newPassword: { label: 'Kata sandi baru', type: 'password', autocomplete: 'new-password' },
+} as const;
+
+const forms = {
+  register: { title: 'Buat akun', icon: UserRoundPlus, description: 'Pilih alias untuk profilmu, lalu verifikasi alamat email.', action: 'Daftar', endpoint: 'sign-up/email', fields: ['name', 'email', 'password'] },
+  login: { title: 'Masuk', icon: LogIn, description: 'Gunakan email yang terdaftar di ScamTracker.', action: 'Masuk', endpoint: 'sign-in/email', fields: ['email', 'password'] },
+  request: { title: 'Lupa kata sandi', icon: KeyRound, description: 'Masukkan email untuk meminta tautan reset kata sandi.', action: 'Kirim tautan reset', endpoint: 'request-password-reset', fields: ['email'] },
+  reset: { title: 'Atur ulang kata sandi', icon: LockKeyhole, description: 'Pilih kata sandi baru untuk akunmu.', action: 'Simpan kata sandi', endpoint: 'reset-password', fields: ['newPassword'] },
+} as const;
+
+export function AccountForm({ mode, token }: { mode: keyof typeof forms; token?: string }) {
+  const router = useRouter();
+  const form = forms[mode];
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    setError('');
+    setNotice('');
+    const data = Object.fromEntries(new FormData(event.currentTarget));
+    if (mode === 'register') data.callbackURL = '/verifikasi-email';
+    if (mode === 'request') data.redirectTo = '/reset-password';
+    if (token) data.token = token;
+
+    try {
+      const response = await fetch('/api/auth/' + form.endpoint, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(result.code === 'INVALID_ALIAS' ? 'Pilih alias lain yang tersedia.' :
+          response.status === 429 ? 'Terlalu banyak percobaan. Coba lagi nanti.' :
+          'Permintaan gagal. Periksa isianmu atau coba lagi.');
+        return;
+      }
+      if (mode === 'register') router.push('/verifikasi-email?status=sent');
+      if (mode === 'login') window.location.replace(result.twoFactorRedirect ? '/masuk/mfa' : '/akun/keamanan');
+      if (mode === 'request') setNotice('Jika email terdaftar, tautan reset akan dikirim.');
+      if (mode === 'reset') router.push('/masuk?status=reset');
+    } catch {
+      setError('Koneksi terputus. Coba lagi.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <>
+      <AccountHeading title={form.title} icon={form.icon}>{form.description}</AccountHeading>
+      {mode === 'reset' && !token ? (
+        <p>Tautan reset tidak tersedia. <Link className="text-primary underline" href="/lupa-password">Minta tautan baru</Link>.</p>
+      ) : (
+        <form onSubmit={submit} className="space-y-5">
+          {form.fields.map(name => {
+            const field = fields[name];
+            const isPassword = field.type === 'password';
+            return (
+              <AccountInput key={name} label={field.label} id={name} name={name} type={field.type} required
+                autoComplete={mode === 'register' && isPassword ? 'new-password' : field.autocomplete}
+                minLength={isPassword && mode !== 'login' ? 12 : undefined}
+                maxLength={isPassword ? 128 : name === 'name' ? 30 : 254}
+                hint={isPassword && mode !== 'login' ? 'Minimal 12 karakter.' : undefined}
+              />
+            );
+          })}
+          {error && <p role="alert" className="account-notice">{error}</p>}
+          {notice && <p role="status" className="account-notice">{notice}</p>}
+          <Button type="submit" className="account-submit" disabled={pending}>
+            {pending ? 'Memproses…' : form.action}
+          </Button>
+        </form>
+      )}
+      <nav aria-label="Akses akun" className="account-nav">
+        {mode !== 'login' && <Link href="/masuk">Masuk</Link>}
+        {mode !== 'register' && <Link href="/daftar">Buat akun</Link>}
+        {mode === 'login' && <Link href="/lupa-password">Lupa kata sandi?</Link>}
+      </nav>
+    </>
+  );
+}
