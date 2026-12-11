@@ -1,15 +1,28 @@
+import { ArrowLeft, LockKeyhole, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { BrandLink } from '@/components/brand-link';
+import './account.css';
 
 export default function AccountLayout({ children }: { children: ReactNode }) {
   return (
-    <main className="mx-auto w-full max-w-lg px-5 pb-12">
-      <header className="border-b border-border py-6">
-        <Link className="font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring" href="/">
-          ScamTracker
-        </Link>
+    <div className="account-shell">
+      <header className="account-topbar">
+        <div className="account-container">
+          <BrandLink />
+          <Link className="account-back" href="/"><ArrowLeft size={16} aria-hidden="true" /> Beranda</Link>
+        </div>
       </header>
-      <section className="pt-10 sm:pt-16">{children}</section>
-    </main>
+      <main className="account-container account-content">
+        <div className="account-access-art">
+          <div className="account-shield" aria-hidden="true"><ShieldCheck strokeWidth={1.2} /></div>
+          <div>
+            <p>Kelola keamanan akunmu.</p>
+            <span><LockKeyhole size={16} aria-hidden="true" /> Email dan nomor WhatsApp bersifat privat.</span>
+          </div>
+        </div>
+        <div className="account-surface">{children}</div>
+      </main>
+    </div>
   );
 }

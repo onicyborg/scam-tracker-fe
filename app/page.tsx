@@ -1,22 +1,95 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import logo from '../public/brandmark.png';
+import { ArrowDown, ArrowRight, ChevronDown, CircleHelp, FileText, ScanLine, ShieldCheck } from 'lucide-react';
+import { BrandLink } from '@/components/brand-link';
+import { CheckerPreview } from '@/components/marketing/checker-preview';
+import paymentPhoto from '@/public/cek-sebelum-bayar.webp';
+import './landing.css';
+
+const practices = [
+  { icon: ScanLine, title: 'Periksa tujuan transaksi', text: 'Pastikan nama penerima dan tujuan pembayaran cocok sebelum kamu mengirim uang.' },
+  { icon: FileText, title: 'Simpan bukti jika ada masalah', text: 'Simpan bukti transfer dan percakapan yang relevan. Catat waktu kejadian agar kronologinya mudah ditelusuri.' },
+  { icon: ShieldCheck, title: 'Lindungi data pribadi', text: 'Samarkan informasi sensitif yang tidak relevan sebelum membagikan bukti. Simpan PIN dan OTP untuk dirimu sendiri.' },
+];
+
+const questions = [
+  { question: 'Apa arti belum ada laporan?', answer: 'Artinya belum ada laporan yang dipublikasikan untuk tujuan yang dicek. Tetap cocokkan nama penerima dan pastikan detail pembayaran lewat kontak yang kamu percaya.' },
+  { question: 'Apa yang perlu saya lakukan jika sudah terlanjur transfer?', answer: 'Segera hubungi bank atau penyedia pembayaran melalui kanal resminya. Simpan bukti transfer, percakapan, dan waktu kejadian untuk membantu penanganan.' },
+  { question: 'Bisakah saya memasukkan data transaksi saya sekarang?', answer: 'Pratinjau di halaman ini memakai data contoh. Pengecekan rekening, dompet digital, dan QRIS dengan data asli akan tersedia pada tahap berikutnya.' },
+];
 
 export default function Home() {
   return (
-    <main className="foundation-page">
-      <header>
-        <Image src={logo} alt="" width={36} height={36} priority />
-        <span>ScamTracker</span>
-        <nav aria-label="Akun" className="ml-auto flex gap-4 text-sm font-medium">
-          <Link href="/masuk" className="text-primary underline-offset-4 hover:underline">Masuk</Link>
-          <Link href="/daftar" className="text-primary underline-offset-4 hover:underline">Daftar</Link>
-        </nav>
+    <div className="landing-page">
+      <a className="skip-content" href="#konten">Lewati ke konten</a>
+      <header className="landing-header landing-dark">
+        <div className="landing-container landing-navbar">
+          <BrandLink />
+          <nav className="landing-menu" aria-label="Navigasi utama">
+            <a href="#pratinjau">Pratinjau</a>
+            <a href="#panduan">Panduan</a>
+            <a href="#bantuan">Bantuan</a>
+          </nav>
+          <nav className="landing-account" aria-label="Akun">
+            <Link href="/masuk">Masuk</Link>
+            <Link href="/daftar" className="landing-button nav-cta">Daftar</Link>
+          </nav>
+        </div>
       </header>
-      <section aria-labelledby="title">
-        <h1 id="title">Cek sebelum bertransaksi.</h1>
-        <p>ScamTracker sedang disiapkan untuk pengecekan rekening, dompet digital, dan QRIS.</p>
-      </section>
-    </main>
+      <main id="konten" tabIndex={-1}>
+        <div className="landing-dark">
+          <section className="landing-container landing-hero" aria-labelledby="hero-title">
+            <div className="hero-copy">
+              <h1 id="hero-title">Cek sebelum <span>kirim uang.</span></h1>
+              <p>Kenali tujuan pembayaran sebelum transfer. ScamTracker membantu kamu memahami riwayat laporan terkait rekening, dompet digital, dan QRIS.</p>
+              <div className="hero-actions">
+                <a className="landing-button" href="#pratinjau">Coba pratinjau <ArrowRight size={18} aria-hidden="true" /></a>
+                <a className="hero-guide" href="#panduan">Panduan transaksi <ArrowDown size={16} aria-hidden="true" /></a>
+              </div>
+            </div>
+            <CheckerPreview />
+          </section>
+          <div className="landing-container hero-foot">
+            <CircleHelp size={17} aria-hidden="true" />
+            <p>Gunakan riwayat laporan sebagai salah satu pertimbangan sebelum membayar.</p>
+          </div>
+        </div>
+        <section className="landing-container landing-guide" id="panduan" aria-labelledby="guide-title">
+          <div className="guide-image">
+            <Image src={paymentPhoto} alt="Ilustrasi suasana pembayaran dengan ponsel di kedai" sizes="(max-width: 760px) 94vw, 48vw" />
+          </div>
+          <div className="guide-content">
+            <h2 id="guide-title">Ambil jeda sebelum bayar.</h2>
+            <ul>
+              {practices.map(({ icon: Icon, title, text }) => (
+                <li key={title}><Icon size={22} aria-hidden="true" /><div><h3>{title}</h3><p>{text}</p></div></li>
+              ))}
+            </ul>
+          </div>
+        </section>
+        <section className="landing-help" id="bantuan" aria-labelledby="help-title">
+          <div className="landing-container help-layout">
+            <h2 id="help-title">Pertanyaan umum</h2>
+            <div className="faq-list">
+              {questions.map(({ question, answer }) => (
+                <details key={question}>
+                  <summary>{question}<ChevronDown size={19} aria-hidden="true" /></summary>
+                  <p>{answer}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+      </main>
+      <footer className="landing-footer">
+        <div className="landing-container footer-layout">
+          <BrandLink />
+          <nav aria-label="Tautan bagian bawah">
+            <a href="#panduan">Panduan transaksi</a>
+            <Link href="/akun/keamanan">Keamanan akun</Link>
+          </nav>
+        </div>
+      </footer>
+    </div>
   );
 }

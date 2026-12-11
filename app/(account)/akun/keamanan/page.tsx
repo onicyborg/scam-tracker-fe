@@ -3,10 +3,12 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { CircleCheck, LogOut, Mail, MessageCircle, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MfaForm } from '../../mfa-form';
-import { SessionList } from "./session-list";
+import { SessionList } from './session-list';
 import { AccountInput } from '../../account-input';
+import { AccountHeading } from '../../account-heading';
 
 type Account = {
   alias: string;
@@ -95,12 +97,17 @@ export default function SecurityPage() {
   }
 
   return (
-    <>
-      <h1 className="mb-6 text-3xl font-semibold tracking-tight">Keamanan akun</h1>
-      {error && <p role="alert" className="mb-4 text-destructive">{error}</p>}
-      {notice && <p role="status" className="mb-4 text-success">{notice}</p>}
-      {account === undefined && !error && <p role="status">Memuat sesi…</p>}
-      {account === null && <Link className="text-primary underline" href="/masuk">Masuk untuk membuka akun</Link>}
+    <div className="security-page">
+      <div className="security-titlebar">
+        <AccountHeading title="Keamanan akun" icon={ShieldCheck}>Kelola kontak, sesi aktif, dan cara kamu masuk.</AccountHeading>
+        {account && !account.recoveryRequired && (
+          <Button variant="outline" onClick={() => void signOut()}><LogOut aria-hidden="true" /> Keluar</Button>
+        )}
+      </div>
+      {error && <p role="alert" className="account-notice">{error}</p>}
+      {notice && <p role="status" className="account-notice">{notice}</p>}
+      {account === undefined && !error && <p role="status" className="account-notice account-loading">Memuat sesi…</p>}
+      {account === null && <Button asChild><Link href="/masuk">Masuk untuk membuka akun</Link></Button>}
       {account?.recoveryRequired && (
         <>
           <p className="mb-5">Daftarkan kembali aplikasi autentikator untuk memulihkan akses.</p>
@@ -109,14 +116,17 @@ export default function SecurityPage() {
       )}
       {account && !account.recoveryRequired && (
         <>
-          <dl className="mb-6 grid grid-cols-2 gap-3 rounded-lg border border-border bg-card p-4">
-            <dt>Alias</dt><dd>{account.alias}</dd>
-            <dt>Email</dt><dd>{account.emailVerified ? 'Terverifikasi' : 'Belum terverifikasi'}</dd>
-            <dt>WhatsApp</dt><dd>{account.phone.verified ? account.phone.masked : 'Belum terverifikasi'}</dd>
+          <dl className="security-summary">
+            <div><dt>Alias</dt><dd>{account.alias}</dd></div>
+            <div><dt>Email</dt><dd>{account.emailVerified ? <><CircleCheck size={16} aria-hidden="true" /> Terverifikasi</> : 'Belum terverifikasi'}</dd></div>
+            <div><dt>WhatsApp</dt><dd>{account.phone.verified ? <><CircleCheck size={16} aria-label="Terverifikasi" /> {account.phone.masked}</> : 'Belum terverifikasi'}</dd></div>
           </dl>
-          <div className="space-y-8">
-            <section aria-labelledby="phone-title" className="space-y-4">
-              <h2 id="phone-title" className="text-lg font-semibold">Verifikasi WhatsApp</h2>
+          <div className="security-grid">
+            <section aria-labelledby="phone-title" className="security-panel space-y-4">
+              <h2 id="phone-title"><MessageCircle size={20} aria-hidden="true" /> Verifikasi WhatsApp</h2>
+              <p className="security-panel-intro">
+                {account.phone.verified ? 'Masukkan nomor baru untuk mengganti nomor WhatsApp.' : 'Minta kode verifikasi untuk menautkan nomor WhatsApp.'}
+              </p>
               <form className="space-y-3" onSubmit={event => void submit(event, 'phone/challenge')}>
                 <AccountInput label="Nomor WhatsApp" id="phone" name="phone" type="tel" autoComplete="tel" maxLength={32} required />
                 <Button disabled={pending} type="submit">{challengeId ? 'Kirim ulang kode' : 'Kirim kode'}</Button>
@@ -128,8 +138,9 @@ export default function SecurityPage() {
                 </form>
               )}
             </section>
-            <section aria-labelledby="email-title" className="space-y-4">
-              <h2 id="email-title" className="text-lg font-semibold">Ganti email</h2>
+            <section aria-labelledby="email-title" className="security-panel space-y-4">
+              <h2 id="email-title"><Mail size={20} aria-hidden="true" /> Ganti email</h2>
+              <p className="security-panel-intro">Konfirmasi perubahan dari alamat email baru.</p>
               <form className="space-y-3" onSubmit={event => void submit(event, 'email/change')}>
                 <AccountInput label="Email baru" id="new-email" name="email" type="email" maxLength={254} required />
                 <AccountInput label="Kata sandi saat ini" id="current-password" name="password" type="password" autoComplete="current-password" maxLength={128} required />
@@ -138,10 +149,9 @@ export default function SecurityPage() {
             </section>
             <SessionList />
             <MfaForm enrollment enabled={account.twoFactorEnabled} />
-            <Button variant="outline" onClick={() => void signOut()}>Keluar</Button>
           </div>
         </>
       )}
-    </>
+    </div>
   );
 }

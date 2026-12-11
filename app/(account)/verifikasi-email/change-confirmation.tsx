@@ -19,10 +19,12 @@ export function ChangeConfirmation({ token }: { token: string }) {
   }
 
   return (
-    <div className="mb-6">
-      {status === 'success' ? <p role="status">Email baru sudah terverifikasi.</p> :
-        <Button onClick={() => void confirm()} disabled={status === 'pending'}>Konfirmasi email baru</Button>}
-      {status === 'error' && <p role="alert" className="mt-3 text-destructive">Tautan belum bisa digunakan.</p>}
+    <div className="space-y-3">
+      {status === 'success' ? <p role="status" className="account-notice">Email baru sudah terverifikasi.</p> :
+        <Button className="account-submit min-h-11" onClick={() => void confirm()} disabled={status === 'pending'}>
+          {status === 'pending' ? 'Mengonfirmasi…' : 'Konfirmasi email baru'}
+        </Button>}
+      {status === 'error' && <p role="alert" className="account-notice">Tautan belum bisa digunakan.</p>}
     </div>
   );
 }

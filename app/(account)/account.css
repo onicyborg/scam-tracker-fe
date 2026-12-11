@@ -1,0 +1,70 @@
+:root {
+  --account-border: #d6e3e6;
+  --account-ink: #f2fbfa;
+  --account-mint: #8ce5d7;
+  --account-art: #183b45;
+}
+.account-shell { min-height: 100svh; }
+.account-container { width: min(100% - 3rem, 68rem); margin-inline: auto; }
+.account-topbar { border-bottom: 1px solid var(--account-border); background: var(--card); }
+.account-topbar .account-container { display: flex; justify-content: space-between; align-items: center; gap: .6rem; min-height: 69px; }
+.account-back { display: inline-flex; align-items: center; gap: .42rem; min-height: 44px; color: var(--muted-foreground); font-size: .88rem; font-weight: 600; }
+.account-back:hover, .account-nav a:hover { color: var(--primary-hover); text-decoration: underline; }
+.account-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; max-width: 58rem; padding-block: clamp(1.5rem, 5vw, 5rem); }
+.account-access-art { display: grid; grid-template-rows: 1fr auto; align-items: center; gap: 1.5rem; padding: clamp(2rem, 4vw, 3.45rem); border-radius: 16px 0 0 16px; background: var(--brand-navy); color: var(--account-ink); }
+.account-shield { display: grid; place-items: center; justify-self: center; width: min(70%, 210px); aspect-ratio: 1; border: 1px solid var(--account-art); border-radius: 50%; box-shadow: 0 0 0 21px var(--brand-navy), 0 0 0 22px var(--account-art); color: var(--account-mint); background: radial-gradient(circle, var(--account-art), var(--brand-navy) 72%); }
+.account-shield svg { width: 55%; height: 55%; }
+.account-access-art p { margin-block-end: .65rem; font-size: clamp(1.55rem, 3vw, 2.3rem); line-height: 1.15; font-weight: 700; letter-spacing: -.04em; }
+.account-access-art span { display: flex; align-items: flex-start; gap: .55rem; color: var(--account-mint); font-size: .88rem; }
+.account-access-art span svg { flex: none; margin-top: .13rem; }
+.account-surface { min-width: 0; min-height: 29rem; padding: clamp(1.5rem, 4vw, 3rem); border: 1px solid var(--account-border); border-radius: 0 16px 16px 0; background: var(--card); }
+.account-heading { margin-block-end: 1.55rem; }
+.account-icon { display: grid; place-items: center; width: 44px; height: 44px; margin-block-end: 1rem; border-radius: 10px; color: var(--primary); background: var(--brand-soft-teal); }
+.account-heading h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); font-weight: 720; letter-spacing: -.04em; line-height: 1.12; overflow-wrap: anywhere; }
+.account-heading p, .security-panel-intro { margin-top: .54rem; color: var(--muted-foreground); font-size: .92rem; line-height: 1.6; }
+.account-field label { display: block; margin-block-end: .4rem; font-size: .88rem; font-weight: 640; }
+.account-field input { width: 100%; min-height: 46px; padding: .58rem .72rem; border: 1px solid var(--input); border-radius: 8px; background: var(--card); caret-color: var(--primary); transition: border-color 150ms; }
+.account-field input:hover { border-color: var(--primary); }
+.account-shell :where(a, button, input, summary):focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.account-field p { color: var(--muted-foreground); font-size: .8rem; margin-block-start: .35rem; }
+.account-submit { width: 100%; }
+.account-nav { display: flex; gap: 0 1rem; flex-wrap: wrap; align-items: center; margin-block-start: 1rem; border-top: 1px solid var(--account-border); padding-block-start: .55rem; font-size: .87rem; }
+.account-nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--primary); font-weight: 620; }
+.account-notice { padding: .76rem .86rem; border: 1px solid var(--account-border); border-radius: 8px; background: var(--muted); font-size: .88rem; line-height: 1.55; }
+.account-notice[role="alert"] { background: var(--danger-surface); color: var(--destructive); }
+.account-notice[role="status"]:not(.account-loading) { background: var(--brand-soft-teal); color: var(--primary-hover); }
+
+.account-content:has(.security-page) { display: block; max-width: 68rem; }
+.account-content:has(.security-page) .account-access-art { display: none; }
+.account-content:has(.security-page) .account-surface { border: 0; padding: 0; background: transparent; }
+.security-titlebar { display: flex; align-items: start; justify-content: space-between; gap: .6rem 1rem; flex-wrap: wrap; }
+.security-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block-end: 1.25rem; border: 1px solid var(--account-border); border-radius: 12px; background: var(--card); }
+.security-summary > div { min-width: 0; padding: 1rem 1.1rem; }
+.security-summary > div + div { border-inline-start: 1px solid var(--account-border); }
+.security-summary dt { color: var(--muted-foreground); font-size: .82rem; }
+.security-summary dd { display: flex; gap: .4rem; align-items: center; margin-top: .35rem; font-size: .92rem; font-weight: 670; overflow-wrap: anywhere; }
+.security-summary svg { color: var(--success); flex: none; }
+.security-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.security-panel { min-width: 0; padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid var(--account-border); border-radius: 12px; background: var(--card); }
+.security-panel h2 { display: flex; gap: .55rem; align-items: center; font-size: 1.07rem; font-weight: 700; }
+.security-panel h2 svg { flex: none; color: var(--primary); }
+.security-panel .security-panel-intro { margin-top: 0; }
+.security-panel form button, .security-page [data-slot=button], .account-surface form [data-slot=button] { min-height: 44px; padding-inline: .9rem; }
+.security-page > .account-notice { margin-block-end: 1rem; }
+@media (max-width: 720px) {
+  .account-container { width: min(100% - 2rem, 34rem); }
+  .account-content { display: block; }
+  .account-access-art { display: none; }
+  .account-surface { min-height: auto; border-radius: 14px; }
+  .security-grid { grid-template-columns: minmax(0, 1fr); }
+  .security-summary > div { padding-inline: .72rem; }
+}
+@media (max-width: 420px) {
+  .security-summary { grid-template-columns: minmax(0, 1fr); }
+  .security-summary > div { display: grid; grid-template-columns: minmax(0, 35%) minmax(0, 1fr); padding-block: .65rem; gap: .4rem; align-items: start; }
+  .security-summary > div + div { border-inline-start: 0; border-top: 1px solid var(--account-border); }
+  .security-summary dd { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .account-field input { transition: none; }
+}

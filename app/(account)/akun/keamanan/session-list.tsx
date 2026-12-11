@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Monitor } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 type Session = { id: string; createdAt: string; current: boolean };
@@ -39,15 +40,15 @@ export function SessionList() {
   }
 
   return (
-    <section className="space-y-3" aria-labelledby="session-title">
-      <h2 id="session-title" className="text-lg font-semibold">Sesi aktif</h2>
+    <section className="security-panel space-y-3" aria-labelledby="session-title">
+      <h2 id="session-title"><Monitor size={20} aria-hidden="true" /> Sesi aktif</h2>
       {error && <p className="text-destructive" role="alert">{error}</p>}
       {!sessions && !error && <p role="status">Memuat sesi…</p>}
       {sessions && (
         <ul className="divide-y divide-border rounded-lg border border-border bg-card">
           {sessions.map(session => (
             <li key={session.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
-              <span>{session.current ? 'Sesi ini' : 'Sesi lain'} · {date.format(new Date(session.createdAt))}</span>
+              <span><strong className="block text-sm">{session.current ? 'Sesi ini' : 'Sesi lain'}</strong><span className="text-sm text-muted-foreground">{date.format(new Date(session.createdAt))}</span></span>
               {!session.current && <Button variant="outline" size="sm" disabled={!!pending} onClick={() => void revoke(session.id)}>Cabut sesi</Button>}
             </li>
           ))}

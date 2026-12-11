@@ -3,7 +3,10 @@
 import { type FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { KeyRound, LockKeyhole, LogIn, UserRoundPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { AccountHeading } from './account-heading';
+import { AccountInput } from './account-input';
 
 const fields = {
   name: { label: 'Alias', type: 'text', autocomplete: 'nickname' },
@@ -13,10 +16,10 @@ const fields = {
 } as const;
 
 const forms = {
-  register: { title: 'Buat akun', action: 'Daftar', endpoint: 'sign-up/email', fields: ['name', 'email', 'password'] },
-  login: { title: 'Masuk', action: 'Masuk', endpoint: 'sign-in/email', fields: ['email', 'password'] },
-  request: { title: 'Lupa kata sandi', action: 'Kirim tautan reset', endpoint: 'request-password-reset', fields: ['email'] },
-  reset: { title: 'Atur ulang kata sandi', action: 'Simpan kata sandi', endpoint: 'reset-password', fields: ['newPassword'] },
+  register: { title: 'Buat akun', icon: UserRoundPlus, description: 'Pilih alias untuk profilmu, lalu verifikasi alamat email.', action: 'Daftar', endpoint: 'sign-up/email', fields: ['name', 'email', 'password'] },
+  login: { title: 'Masuk', icon: LogIn, description: 'Gunakan email yang terdaftar di ScamTracker.', action: 'Masuk', endpoint: 'sign-in/email', fields: ['email', 'password'] },
+  request: { title: 'Lupa kata sandi', icon: KeyRound, description: 'Masukkan email untuk meminta tautan reset kata sandi.', action: 'Kirim tautan reset', endpoint: 'request-password-reset', fields: ['email'] },
+  reset: { title: 'Atur ulang kata sandi', icon: LockKeyhole, description: 'Pilih kata sandi baru untuk akunmu.', action: 'Simpan kata sandi', endpoint: 'reset-password', fields: ['newPassword'] },
 } as const;
 
 export function AccountForm({ mode, token }: { mode: keyof typeof forms; token?: string }) {
@@ -61,7 +64,7 @@ export function AccountForm({ mode, token }: { mode: keyof typeof forms; token?:
 
   return (
     <>
-      <h1 className="mb-7 text-3xl font-semibold tracking-tight">{form.title}</h1>
+      <AccountHeading title={form.title} icon={form.icon}>{form.description}</AccountHeading>
       {mode === 'reset' && !token ? (
         <p>Tautan reset tidak tersedia. <Link className="text-primary underline" href="/lupa-password">Minta tautan baru</Link>.</p>
       ) : (
@@ -70,28 +73,25 @@ export function AccountForm({ mode, token }: { mode: keyof typeof forms; token?:
             const field = fields[name];
             const isPassword = field.type === 'password';
             return (
-              <div key={name}>
-                <label htmlFor={name} className="mb-2 block text-sm font-medium">{field.label}</label>
-                <input id={name} name={name} type={field.type} required
-                  autoComplete={mode === 'register' && isPassword ? 'new-password' : field.autocomplete}
-                  minLength={isPassword && mode !== 'login' ? 12 : undefined}
-                  maxLength={isPassword ? 128 : name === 'name' ? 30 : 254}
-                  className="min-h-11 w-full rounded-md border border-input bg-card px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                />
-              </div>
+              <AccountInput key={name} label={field.label} id={name} name={name} type={field.type} required
+                autoComplete={mode === 'register' && isPassword ? 'new-password' : field.autocomplete}
+                minLength={isPassword && mode !== 'login' ? 12 : undefined}
+                maxLength={isPassword ? 128 : name === 'name' ? 30 : 254}
+                hint={isPassword && mode !== 'login' ? 'Minimal 12 karakter.' : undefined}
+              />
             );
           })}
-          {error && <p role="alert" className="text-destructive">{error}</p>}
-          {notice && <p role="status">{notice}</p>}
-          <Button type="submit" className="min-h-11 w-full" disabled={pending}>
+          {error && <p role="alert" className="account-notice">{error}</p>}
+          {notice && <p role="status" className="account-notice">{notice}</p>}
+          <Button type="submit" className="account-submit" disabled={pending}>
             {pending ? 'Memproses…' : form.action}
           </Button>
         </form>
       )}
-      <nav aria-label="Akses akun" className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-        {mode !== 'login' && <Link className="text-primary underline" href="/masuk">Masuk</Link>}
-        {mode !== 'register' && <Link className="text-primary underline" href="/daftar">Buat akun</Link>}
-        {mode === 'login' && <Link className="text-primary underline" href="/lupa-password">Lupa kata sandi?</Link>}
+      <nav aria-label="Akses akun" className="account-nav">
+        {mode !== 'login' && <Link href="/masuk">Masuk</Link>}
+        {mode !== 'register' && <Link href="/daftar">Buat akun</Link>}
+        {mode === 'login' && <Link href="/lupa-password">Lupa kata sandi?</Link>}
       </nav>
     </>
   );
