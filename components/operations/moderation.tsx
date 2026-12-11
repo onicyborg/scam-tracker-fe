@@ -8,11 +8,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Field, FieldLabel } from '@/components/ui/field';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
-import { reportLabels, reportRequest, writeReport } from '@/components/reports/api';
+import { ReportRequestError, reportLabels, reportRequest, writeReport } from '@/components/reports/api';
 import { displayDate, OperationField, OperationState, operationError, useOperation } from './shared';
 
 const decisions: Record<ReviewDecision, string> = {
@@ -117,15 +117,24 @@ export function ReviewDetails({ id }: { id: string }) {
   const [choice, setChoice] = useState<ReviewDecision>('REQUEST_EVIDENCE');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const available = data?.state === 'PENDING_REVIEW' ? ['REQUEST_EVIDENCE', 'APPROVE', 'REJECT'] as const
     : data?.publication?.state === 'APPROVED' ? ['RESTRICT'] as const : data?.publication?.state === 'RESTRICTED' ? ['RESTORE'] as const : [];
   const decision = available.some(value => value === choice) ? choice : available[0];
+
+  function errorProps(name: string) {
+    return fieldErrors[name] ? { 'aria-invalid': true, 'aria-describedby': 'review-error-' + name } : {};
+  }
+
+  function fieldError(name: string) {
+    return fieldErrors[name] && <FieldError id={'review-error-' + name}>{fieldErrors[name]}</FieldError>;
+  }
 
   async function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!data || !decision || pending) return;
     const form = new FormData(event.currentTarget);
-    setPending(true); setMessage('');
+    setPending(true); setMessage(''); setFieldErrors({});
     const optional = (key: string) => String(form.get(key) ?? '').trim() || undefined;
     const checklist = decision === 'APPROVE' ? {
       targetEvidence: form.getAll('targetEvidence'), fraudEvidence: form.getAll('fraudEvidence'),
@@ -136,7 +145,11 @@ export function ReviewDetails({ id }: { id: string }) {
     try {
       await reportRequest(path + '/review', writeReport('POST', { expectedVersion: data.version, decision, reason: optional('reason'), checklist }));
       await refresh(); setMessage('Keputusan tersimpan.');
-    } catch (cause) { setMessage(operationError(cause)); }
+    } catch (cause) {
+      const issues = cause instanceof ReportRequestError ? cause.data.fieldErrors : undefined;
+      if (issues && Object.keys(issues).length) setFieldErrors(issues);
+      else setMessage(operationError(cause));
+    }
     finally { setPending(false); }
   }
 
@@ -154,43 +167,59 @@ export function ReviewDetails({ id }: { id: string }) {
       </Card>
       <Card size="sm"><CardHeader><h2 className="flex items-center gap-2 text-base font-semibold"><ShieldCheck aria-hidden="true" className="size-4 text-primary" />Keputusan</h2></CardHeader>
         <CardContent>
-          {decision && <form className="grid gap-3" onSubmit={review}>
-            <OperationField id="decision" label="Tindakan"><NativeSelect id="decision" value={decision} className="w-full" onChange={event => setChoice(event.target.value as ReviewDecision)}>
+          {decision && <form className="grid gap-3" noValidate onSubmit={review}>
+            <OperationField id="decision" label="Tindakan"><NativeSelect id="decision" value={decision} className="w-full" onChange={event => {
+              setChoice(event.target.value as ReviewDecision); setFieldErrors({}); setMessage('');
+            }}>
               {available.map(item => <NativeSelectOption key={item} value={item}>{decisions[item]}</NativeSelectOption>)}
             </NativeSelect></OperationField>
             {decision === 'APPROVE' && <>
               <p className="rounded-md bg-muted p-3 text-sm">{data.publicPreview}</p>
+              {fieldError('checklist.targetEvidence')}
+              {fieldError('checklist.fraudEvidence')}
+              {fieldError('checklist.redactions')}
               {data.proofs?.filter(proof => proof.status === 'CLEAN').map((proof, index) => <fieldset key={proof.id} className="grid gap-2 border-t pt-2">
                 <legend className="text-sm font-semibold">Bukti {index + 1} · {proof.mime === 'application/pdf' ? 'PDF' : 'Gambar'}</legend>
                 {[['targetEvidence', 'Mengaitkan tujuan pembayaran'], ['fraudEvidence', 'Mendukung dugaan penipuan']].map(([name, label]) => <Field key={name} orientation="horizontal">
-                  <Checkbox id={proof.id + name} name={name} value={proof.id} />
+                  <Checkbox id={proof.id + name} name={name} value={proof.id} {...errorProps('checklist.' + name)} />
                   <FieldLabel htmlFor={proof.id + name}>{label}</FieldLabel>
                 </Field>)}
-                {proof.mime !== 'application/pdf' && <NativeSelect className="w-full" name="redactions" aria-label={'Salinan redaksi bukti ' + (index + 1)}>
+                {proof.mime !== 'application/pdf' && <NativeSelect className="w-full" name="redactions" aria-label={'Salinan redaksi bukti ' + (index + 1)}
+                  {...errorProps('checklist.redactions.' + proof.id)}>
                   <NativeSelectOption key="none" value="">Pilih salinan redaksi</NativeSelectOption>
                   {proof.redactions.filter(item => item.status === 'READY').map((item, index) =>
                     <NativeSelectOption key={item.id} value={item.id}>Salinan {index + 1}</NativeSelectOption>)}
                 </NativeSelect>}
+                {fieldError('checklist.redactions.' + proof.id)}
               </fieldset>)}
-              <Field orientation="horizontal"><Checkbox id="redaction-checked" name="redactionChecked" value="yes" />
+              <Field orientation="horizontal"><Checkbox id="redaction-checked" name="redactionChecked" value="yes"
+                {...errorProps('checklist.redactionChecked')} />
                 <FieldLabel htmlFor="redaction-checked">Saya sudah memeriksa redaksi dan ringkasan publik</FieldLabel></Field>
+              {fieldError('checklist.redactionChecked')}
               <OperationField id="source-group" label="Kode kelompok sumber">
-                <Input id="source-group" name="sourceGroup" required pattern="[a-zA-Z0-9_\\-]{1,100}" maxLength={100} />
+                <Input id="source-group" name="sourceGroup" required maxLength={100} {...errorProps('checklist.sourceGroup')} />
+                {fieldError('checklist.sourceGroup')}
               </OperationField>
               <OperationField id="source-basis" label="Asal informasi dan alasan pengelompokan">
-                <Textarea id="source-basis" name="sourceRationale" required maxLength={2000} />
+                <Textarea id="source-basis" name="sourceRationale" required maxLength={2000} {...errorProps('checklist.sourceRationale')} />
+                {fieldError('checklist.sourceRationale')}
               </OperationField>
-              <OperationField id="official-reference" label="Referensi resmi (opsional)"><Input id="official-reference" name="officialReference" type="url" /></OperationField>
+              <OperationField id="official-reference" label="Referensi resmi (opsional)">
+                <Input id="official-reference" name="officialReference" type="url" {...errorProps('checklist.officialReference')} />
+                {fieldError('checklist.officialReference')}
+              </OperationField>
               <OperationField id="official-scope" label="Cakupan konfirmasi resmi (opsional)">
-                <NativeSelect id="official-scope" name="officialScope" className="w-full">
+                <NativeSelect id="official-scope" name="officialScope" className="w-full" {...errorProps('checklist.officialScope')}>
                   <NativeSelectOption value="">Pilih cakupan</NativeSelectOption>
                   <NativeSelectOption value="PAYMENT_IDENTIFIER">Tujuan pembayaran</NativeSelectOption>
                   <NativeSelectOption value="REPORTED_INCIDENT">Kejadian yang dilaporkan</NativeSelectOption>
                 </NativeSelect>
+                {fieldError('checklist.officialScope')}
               </OperationField>
             </>}
             <OperationField id="review-reason" label={decision === 'REQUEST_EVIDENCE' ? 'Keterangan untuk reporter' : 'Alasan keputusan'}>
-              <Textarea id="review-reason" name="reason" required maxLength={2000} />
+              <Textarea id="review-reason" name="reason" required maxLength={2000} {...errorProps('reason')} />
+              {fieldError('reason')}
             </OperationField>
             <Button disabled={pending} className="w-fit">Simpan keputusan</Button>
           </form>}

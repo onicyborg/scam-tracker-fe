@@ -17,6 +17,7 @@ export function operationError(error: unknown) {
     case 'VERSION_CONFLICT': return 'Data sudah berubah. Muat ulang sebelum mengambil keputusan.';
     case 'CHECKLIST_REQUIRED':
     case 'CHECKLIST_EVIDENCE_INVALID': return 'Lengkapi checklist dengan bukti bersih dari versi laporan ini.';
+    case 'CHECKLIST_TARGET_MISSING': return 'Tujuan pembayaran belum tercatat pada laporan ini. Minta reporter melengkapinya sebelum publikasi.';
     case 'CHECKLIST_REDACTION_INVALID': return 'Pilih satu salinan redaksi yang siap untuk setiap bukti gambar yang dipakai.';
     case 'CHALLENGE_EXPIRED': return 'Tautan sudah dipakai atau kedaluwarsa. Minta tautan baru.';
     case 'PDF_SUMMARY_ONLY': return 'Untuk PDF, gunakan ringkasan publik yang sudah disiapkan.';
