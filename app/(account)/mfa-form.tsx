@@ -10,8 +10,7 @@ import { AccountInput } from './account-input';
 export function MfaForm({ enrollment = false, enabled = false }: { enrollment?: boolean; enabled?: boolean }) {
   const router = useRouter();
   const [recovery, setRecovery] = useState(false);
-  const [key, setKey] = useState('');
-  const [backup, setBackup] = useState<string[]>([]);
+  const [setup, setSetup] = useState<{ key: string; backupCodes: string[] } | null>(null);
   const [active, setActive] = useState(enabled);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -29,11 +28,12 @@ export function MfaForm({ enrollment = false, enabled = false }: { enrollment?: 
       if (!response.ok) throw new Error();
       if (action === 'enable') {
         const result: { totpURI: string; backupCodes: string[] } = await response.json();
-        setKey(new URL(result.totpURI).searchParams.get('secret') ?? '');
-        setBackup(result.backupCodes);
+        const key = new URL(result.totpURI).searchParams.get('secret');
+        if (!key) throw new Error();
+        setSetup({ key, backupCodes: result.backupCodes });
       } else if (enrollment) {
         setActive(true);
-        setKey('');
+        setSetup(null);
       } else {
         router.replace('/akun/keamanan');
       }
@@ -53,20 +53,20 @@ export function MfaForm({ enrollment = false, enabled = false }: { enrollment?: 
           </AccountHeading>}
       {active && <p role="status" className="account-notice">Autentikasi dua faktor aktif.</p>}
       {error && <p role="alert" className="account-notice">{error}</p>}
-      {enrollment && !active && !key && (
+      {enrollment && !active && !setup && (
         <form className="space-y-3" onSubmit={event => void submit(event, 'enable')}>
           <AccountInput label="Kata sandi untuk MFA" id="mfa-password" name="password" type="password" autoComplete="current-password" maxLength={128} required />
           <Button type="submit" disabled={pending}>Siapkan aplikasi autentikator</Button>
         </form>
       )}
-      {key && <p>Masukkan kunci ini ke aplikasi autentikator. <code className="block break-all">{key}</code></p>}
-      {backup.length > 0 && (
+      {setup && <p>Masukkan kunci ini ke aplikasi autentikator. <code className="block break-all">{setup.key}</code></p>}
+      {setup && setup.backupCodes.length > 0 && (
         <div className="rounded-md border border-border p-3">
-          <p>Simpan kode pemulihan ini di tempat aman.</p>
-          <ul className="mt-2 grid grid-cols-2 gap-2 font-mono text-sm">{backup.map(code => <li key={code}>{code}</li>)}</ul>
+          <p>Simpan kode pemulihan sebelum menekan Verifikasi. Daftar ini akan ditutup setelah verifikasi berhasil.</p>
+          <ul className="mt-2 grid grid-cols-2 gap-2 font-mono text-sm">{setup.backupCodes.map(code => <li key={code}>{code}</li>)}</ul>
         </div>
       )}
-      {(!enrollment || (key && !active)) && (
+      {(!enrollment || setup) && (
         <form className="space-y-3" onSubmit={event => void submit(event, recovery ? 'verify-backup-code' : 'verify-totp')}>
           <AccountInput label={recovery ? 'Kode pemulihan' : 'Kode autentikator'} id="mfa-code" name="code"
             inputMode={recovery ? 'text' : 'numeric'} autoComplete="one-time-code" maxLength={recovery ? 64 : 6} required />
