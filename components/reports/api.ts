@@ -41,5 +41,7 @@ export function reportError(error: unknown) {
     EVIDENCE_MISMATCH: 'Ukuran atau format berkas berbeda dari yang dipilih.',
     EVIDENCE_NOT_READY: 'Unggahan belum selesai atau sudah kedaluwarsa.',
     EVIDENCE_EXPIRED: 'Waktu unggah berakhir. Pilih berkas lagi.',
+    CHALLENGE_REQUIRED: 'Selesaikan pemeriksaan keamanan sebelum mengirim laporan.',
+    RATE_LIMITED: 'Terlalu banyak permintaan. Coba lagi sebentar lagi.',
   } as Record<string, string>)[error.data.code ?? ''] ?? 'Permintaan belum berhasil. Coba lagi.';
 }

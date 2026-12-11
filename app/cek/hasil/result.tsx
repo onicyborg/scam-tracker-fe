@@ -55,6 +55,10 @@ export function CheckerResultView() {
             {result.approvedReportCount} laporan dipublikasikan. Ditinjau {new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(result.reviewedAt))}.
           </p>
           {result.hasActiveDispute && <p className="rounded-md bg-warning-surface p-2 text-sm text-warning">Ada sanggahan yang sedang ditinjau.</p>}
+          {result.publications?.map((id, index) => <div key={id} className="flex flex-wrap gap-3 text-sm font-medium text-primary">
+            <Link href={'/publikasi/' + id} className="underline">Bukti publikasi {index + 1}</Link>
+            <Link href={'/sanggah?publikasi=' + id} className="underline">Ajukan sanggahan</Link>
+          </div>)}
         </div>
       )}
       {needsAlternate ? (

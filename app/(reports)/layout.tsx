@@ -10,13 +10,14 @@ export default function ReportLayout({ children }: { children: React.ReactNode }
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-5 gap-y-1 px-4 py-2 sm:px-6">
           <BrandLink />
-          <nav className="flex max-w-full items-center gap-1" aria-label="Area akun">
+          <nav className="flex max-w-full flex-wrap items-center gap-1" aria-label="Area akun">
             <Button asChild variant="secondary" className="h-11 md:h-9">
               <Link href="/dashboard"><Files aria-hidden="true" />Laporan saya</Link>
             </Button>
             <Button asChild variant="ghost" className="h-11 md:h-9">
               <Link href="/akun/keamanan"><ShieldCheck aria-hidden="true" />Keamanan akun</Link>
             </Button>
+            <Button asChild variant="ghost" className="h-11 md:h-9"><Link href="/notifikasi">Notifikasi</Link></Button>
           </nav>
         </div>
       </header>
