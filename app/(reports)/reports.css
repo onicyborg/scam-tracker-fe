@@ -1,0 +1,34 @@
+/* Hallmark: a private workspace for reports and evidence. */
+.reports-shell { min-height: 100svh; }
+.report-container { width: min(100% - 2rem, 62rem); margin-inline: auto; }
+.report-header { border-bottom: 1px solid var(--border); background: var(--card); }
+.report-header .report-container, .report-header nav { display: flex; align-items: center; justify-content: space-between; gap: .4rem 1rem; flex-wrap: wrap; }
+.report-header .report-container { min-height: 68px; padding-block: .4rem; }
+.report-header nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--primary); font-size: .85rem; font-weight: 620; }
+.report-header nav a:hover { text-decoration: underline; }
+.report-main { padding-block: clamp(1.75rem, 4vw, 3.5rem); }
+.report-intro { margin-block-end: 1.35rem; }
+.report-intro h1 { font-size: clamp(1.9rem, 5vw, 2.7rem); line-height: 1.15; letter-spacing: -.038em; font-weight: 740; }
+.report-intro p { margin-top: .45rem; color: var(--muted-foreground); }
+.report-box { border: 1px solid var(--border); padding: clamp(.85rem, 2.8vw, 1.45rem); border-radius: 12px; background: var(--card); }
+.report-box h2 { font-weight: 700; font-size: 1.12rem; }
+.report-grid { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1.24fr) minmax(0, .76fr); align-items: start; }
+.report-form { display: grid; gap: .82rem; }
+.report-form label:not(.report-accept) { color: var(--foreground); font-weight: 620; font-size: .86rem; }
+.report-form input:not([type=checkbox]), .report-form textarea, .report-form select {
+  display: block; width: 100%; min-height: 44px; margin-top: .3rem; padding: .45rem .65rem;
+  border: 1px solid var(--input); border-radius: 7px; background: var(--card); color: var(--foreground); font-size: 1rem;
+}
+.report-form textarea { resize: vertical; }
+.report-form small { display: block; color: var(--muted-foreground); margin-top: .3rem; font-weight: 450; }
+.report-inline { display: grid; gap: .7rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.report-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.report-actions [data-slot=button] { min-height: 44px; }
+.report-message { padding: .7rem .8rem; border-radius: 7px; color: var(--primary-hover); background: var(--brand-soft-teal); overflow-wrap: anywhere; }
+.report-message[role=alert] { color: var(--destructive); background: var(--danger-surface); }
+.report-accept { display: flex; gap: .55rem; align-items: start; padding-block: .45rem; font-size: .88rem; }
+.report-accept input { flex: none; margin: .2rem 0; width: 1rem; height: 1rem; }
+.reports-shell :where(input,textarea,select,button,a):focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+@media (max-width: 720px) {
+  .report-grid { grid-template-columns: minmax(0, 1fr); }
+}

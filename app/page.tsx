@@ -39,7 +39,7 @@ async function LandingAccountNav() {
   return (
     <nav className="landing-account" aria-label="Akun">
       {signedIn ? (
-        <Link href="/akun/keamanan" className="landing-button nav-cta">
+        <Link href="/dashboard" className="landing-button nav-cta">
           <UserRound size={16} aria-hidden="true" /> Akun saya
         </Link>
       ) : (

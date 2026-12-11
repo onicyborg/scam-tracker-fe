@@ -13,16 +13,19 @@ export async function forwardAccountRequest(request: NextRequest) {
   }
 
   try {
-    const upstream = await fetch(target, {
+    const write = request.method === 'POST' || request.method === 'PATCH' || request.method === 'PUT';
+    const options: RequestInit & { duplex?: 'half' } = {
       method: request.method,
       headers,
-      body: request.method === 'POST' ? await request.text() : undefined,
+      body: write ? request.body : undefined,
+      duplex: write ? 'half' : undefined,
       redirect: 'manual',
       cache: 'no-store',
-      signal: AbortSignal.timeout(12000),
-    });
+      signal: AbortSignal.timeout(request.method === 'PUT' ? 30000 : 12000),
+    };
+    const upstream = await fetch(target, options);
     const output = new Headers({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
-    for (const name of ['content-type', 'location', 'retry-after']) {
+    for (const name of ['content-type', 'location', 'retry-after', 'x-request-id']) {
       const value = upstream.headers.get(name);
       if (value) output.set(name, value);
     }
