@@ -3,17 +3,21 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { format, formatISO, parseISO } from 'date-fns';
+import { id as indonesian } from 'date-fns/locale';
 import { ArrowLeft, CalendarDays, CheckCircle2, CircleAlert, FileText, Landmark, LockKeyhole, Save, Send } from 'lucide-react';
 import { agreement, categories, losses, relations, type ReportFields, type ReportView } from '@/contracts/reports-v1';
 import type { Providers } from '@/contracts/checker-v1';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldDescription, FieldError, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { ReportRequestError, reportError, reportLabels, reportRequest, writeReport } from './api';
@@ -46,6 +50,8 @@ export function ReportEditor({ id }: { id?: string }) {
   const [reference, setReference] = useState<Reference>({ categories: [...categories], agreement });
   const [type, setType] = useState('');
   const [loss, setLoss] = useState<ReportFields['loss']>();
+  const [occurredOn, setOccurredOn] = useState<ReportFields['occurredOn']>();
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [response, setResponse] = useState('');
   const [reason, setReason] = useState('');
@@ -69,6 +75,7 @@ export function ReportEditor({ id }: { id?: string }) {
     if (id) void reportRequest<ReportView>('/reports/' + id, { signal: abort.signal }).then(next => {
       setReport(next);
       setLoss(next.fields.loss);
+      setOccurredOn(next.fields.occurredOn);
     }).catch(cause => { if (!abort.signal.aborted) setLoadError(reportError(cause)); });
     void reportRequest<Providers>('/reference/providers', { signal: abort.signal }).then(setProviders).catch(() => {});
     void reportRequest<Reference>('/reference/report-categories', { signal: abort.signal }).then(setReference).catch(() => {});
@@ -78,6 +85,15 @@ export function ReportEditor({ id }: { id?: string }) {
   function failed(cause: unknown) {
     setError(reportError(cause));
     setFieldErrors(cause instanceof ReportRequestError ? cause.data.fieldErrors ?? {} : {});
+  }
+
+  function selectDate(date?: Date) {
+    const selected = date ? formatISO(date, { representation: 'date' }) : undefined;
+    if (selected !== occurredOn) {
+      setOccurredOn(selected);
+      setDirty(true);
+    }
+    setDatePickerOpen(false);
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -136,7 +152,7 @@ export function ReportEditor({ id }: { id?: string }) {
     const inputId = 'report-' + name;
     return (
       <Field data-invalid={Boolean(error)} className="min-w-0 gap-1.5">
-        <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
+        <FieldLabel id={inputId + '-label'} htmlFor={inputId}>{label}</FieldLabel>
         {render({ id: inputId, 'aria-invalid': Boolean(error), 'aria-describedby': error ? inputId + '-error' : undefined })}
         {error && <FieldError id={inputId + '-error'}>{error}</FieldError>}
       </Field>
@@ -145,6 +161,7 @@ export function ReportEditor({ id }: { id?: string }) {
 
   const editable = !report || ['DRAFT', 'NEEDS_EVIDENCE', 'APPROVED'].includes(report.state);
   const fields = report?.fields;
+  const selectedDate = occurredOn ? parseISO(occurredOn) : undefined;
   const catalog = type === 'BANK' ? providers?.banks : providers?.wallets;
   const formattedDate = report && new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(new Date(report.updatedAt));
 
@@ -209,7 +226,35 @@ export function ReportEditor({ id }: { id?: string }) {
                       <NativeSelectOption key="placeholder" value="">Pilih kategori</NativeSelectOption>
                       {reference.categories.map(category => <NativeSelectOption key={category.code} value={category.code}>{category.label}</NativeSelectOption>)}
                     </NativeSelect>)}
-                    {field('occurredOn', 'Tanggal kejadian', props => <Input {...props} name="occurredOn" type="date" defaultValue={fields?.occurredOn} />)}
+                    {field('occurredOn', 'Tanggal kejadian', props => <>
+                      <input type="hidden" name="occurredOn" value={occurredOn ?? ''} />
+                      <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
+                        <PopoverTrigger asChild>
+                          <Button {...props} type="button" variant="outline" aria-labelledby={props.id + '-label ' + props.id + '-value'}
+                            className="h-11 w-full justify-start font-normal aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:h-9">
+                            <CalendarDays aria-hidden="true" />
+                            <span id={props.id + '-value'} className={selectedDate ? undefined : 'text-muted-foreground'}>
+                              {selectedDate ? format(selectedDate, 'd MMMM yyyy', { locale: indonesian }) : 'Pilih tanggal'}
+                            </span>
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent align="start" aria-label="Pilih tanggal kejadian"
+                          className="w-auto max-w-[calc(100vw-1rem)] gap-0 p-0 motion-reduce:animate-none">
+                          <Calendar mode="single" required locale={indonesian} autoFocus selected={selectedDate} defaultMonth={selectedDate}
+                            labels={{
+                              labelNav: () => 'Navigasi kalender',
+                              labelPrevious: () => 'Bulan sebelumnya',
+                              labelNext: () => 'Bulan berikutnya',
+                              labelDayButton: (date, { today, selected }) => [
+                                today && 'Hari ini', format(date, 'EEEE, d MMMM yyyy', { locale: indonesian }), selected && 'Dipilih',
+                              ].filter(Boolean).join(', '),
+                            }} onSelect={selectDate} />
+                          {selectedDate && <div className="border-t border-border p-2">
+                            <Button type="button" variant="ghost" className="h-11 w-full md:h-8" onClick={() => selectDate()}>Hapus tanggal</Button>
+                          </div>}
+                        </PopoverContent>
+                      </Popover>
+                    </>)}
                   </div>
                   {field('relationship', 'Hubungan dengan kejadian', props => <NativeSelect {...props} className="w-full" name="relationship" defaultValue={fields?.relationship ?? ''}>
                     <NativeSelectOption key="placeholder" value="">Pilih hubungan</NativeSelectOption>
