@@ -1,12 +1,14 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowDown, ArrowRight, ChevronDown, CircleHelp, FileText, ScanLine, ShieldCheck } from 'lucide-react';
+import { Suspense } from 'react';
+import { ArrowDown, ArrowRight, ChevronDown, CircleHelp, FileText, ScanLine, ShieldCheck, UserRound } from 'lucide-react';
 import { BrandLink } from '@/components/brand-link';
 import { CheckerPreview } from '@/components/marketing/checker-preview';
 import { ExplodedReport } from '@/components/marketing/exploded-report';
 import { LandingDisclosure } from '@/components/marketing/landing-disclosure';
 import { LandingScroll } from '@/components/marketing/landing-scroll';
 import { Roadmap } from '@/components/marketing/roadmap';
+import { hasActiveSession } from '@/lib/account-session';
 import paymentPhoto from '@/public/cek-sebelum-bayar.webp';
 import 'lenis/dist/lenis.css';
 import './landing.css';
@@ -31,6 +33,25 @@ const reportSteps = [
   { title: 'Status publikasi', description: 'Ringkasan yang disetujui dapat muncul di hasil pengecekan setelah informasi sensitif disamarkan.' },
 ];
 
+async function LandingAccountNav() {
+  const signedIn = await hasActiveSession();
+
+  return (
+    <nav className="landing-account" aria-label="Akun">
+      {signedIn ? (
+        <Link href="/akun/keamanan" className="landing-button nav-cta">
+          <UserRound size={16} aria-hidden="true" /> Akun saya
+        </Link>
+      ) : (
+        <>
+          <Link href="/masuk">Masuk</Link>
+          <Link href="/daftar" className="landing-button nav-cta">Daftar</Link>
+        </>
+      )}
+    </nav>
+  );
+}
+
 export default function Home() {
   return (
     <div className="landing-page">
@@ -45,10 +66,9 @@ export default function Home() {
             <a href="#panduan">Panduan</a>
             <a href="#bantuan">Bantuan</a>
           </nav>
-          <nav className="landing-account" aria-label="Akun">
-            <Link href="/masuk">Masuk</Link>
-            <Link href="/daftar" className="landing-button nav-cta">Daftar</Link>
-          </nav>
+          <Suspense fallback={<span className="landing-account" aria-hidden="true" />}>
+            <LandingAccountNav />
+          </Suspense>
         </div>
       </header>
       <main id="konten" tabIndex={-1}>
