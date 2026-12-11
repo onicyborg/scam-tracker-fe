@@ -3,7 +3,12 @@ import Link from 'next/link';
 import { ArrowDown, ArrowRight, ChevronDown, CircleHelp, FileText, ScanLine, ShieldCheck } from 'lucide-react';
 import { BrandLink } from '@/components/brand-link';
 import { CheckerPreview } from '@/components/marketing/checker-preview';
+import { ExplodedReport } from '@/components/marketing/exploded-report';
+import { LandingDisclosure } from '@/components/marketing/landing-disclosure';
+import { LandingScroll } from '@/components/marketing/landing-scroll';
+import { Roadmap } from '@/components/marketing/roadmap';
 import paymentPhoto from '@/public/cek-sebelum-bayar.webp';
+import 'lenis/dist/lenis.css';
 import './landing.css';
 
 const practices = [
@@ -16,17 +21,27 @@ const questions = [
   { question: 'Apa arti belum ada laporan?', answer: 'Artinya belum ada laporan yang dipublikasikan untuk tujuan yang dicek. Tetap cocokkan nama penerima dan pastikan detail pembayaran lewat kontak yang kamu percaya.' },
   { question: 'Apa yang perlu saya lakukan jika sudah terlanjur transfer?', answer: 'Segera hubungi bank atau penyedia pembayaran melalui kanal resminya. Simpan bukti transfer, percakapan, dan waktu kejadian untuk membantu penanganan.' },
   { question: 'Bisakah saya memasukkan data transaksi saya sekarang?', answer: 'Pratinjau di halaman ini memakai data contoh. Pengecekan rekening, dompet digital, dan QRIS dengan data asli akan tersedia pada tahap berikutnya.' },
+  { question: 'Informasi apa yang akan terlihat oleh publik?', answer: 'Hasil pengecekan dirancang untuk menampilkan ringkasan yang sudah ditinjau dan detail transaksi yang disamarkan. Draft, kontak pelapor, dan bukti asli hanya dapat diakses sesuai izin.' },
+];
+
+const reportSteps = [
+  { title: 'Bukti', description: 'Lampirkan bukti yang relevan, seperti bukti transfer atau bagian percakapan yang terkait kejadian.' },
+  { title: 'Kronologi', description: 'Jelaskan apa yang terjadi, kapan, dan bagaimana kamu mengetahui kejadian tersebut.' },
+  { title: 'Tinjauan moderator', description: 'Moderator menilai kelengkapan bukti dan bisa meminta penjelasan atau tambahan sebelum mengambil keputusan.' },
+  { title: 'Status publikasi', description: 'Ringkasan yang disetujui dapat muncul di hasil pengecekan setelah informasi sensitif disamarkan.' },
 ];
 
 export default function Home() {
   return (
     <div className="landing-page">
+      <LandingScroll />
       <a className="skip-content" href="#konten">Lewati ke konten</a>
       <header className="landing-header landing-dark">
         <div className="landing-container landing-navbar">
           <BrandLink />
           <nav className="landing-menu" aria-label="Navigasi utama">
-            <a href="#pratinjau">Pratinjau</a>
+            <a href="#fitur">Fitur</a>
+            <a href="#alur-laporan">Alur laporan</a>
             <a href="#panduan">Panduan</a>
             <a href="#bantuan">Bantuan</a>
           </nav>
@@ -54,6 +69,23 @@ export default function Home() {
             <p>Gunakan riwayat laporan sebagai salah satu pertimbangan sebelum membayar.</p>
           </div>
         </div>
+        <Roadmap />
+        <section id="alur-laporan" className="landing-dark report-section" aria-labelledby="report-title">
+          <div className="landing-container report-layout">
+            <div className="report-content">
+              <h2 id="report-title">Dari bukti ke laporan publik</h2>
+              <p>Ini alur yang direncanakan untuk laporan ScamTracker, dari catatan awal hingga keputusan publikasi.</p>
+              <ol className="report-steps">
+                {reportSteps.map(({ title, description }) => (
+                  <li key={title}>
+                    <div><h3>{title}</h3><p>{description}</p></div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <ExplodedReport />
+          </div>
+        </section>
         <section className="landing-container landing-guide" id="panduan" aria-labelledby="guide-title">
           <div className="guide-image">
             <Image src={paymentPhoto} alt="Ilustrasi suasana pembayaran dengan ponsel di kedai" sizes="(max-width: 760px) 94vw, 48vw" />
@@ -72,10 +104,10 @@ export default function Home() {
             <h2 id="help-title">Pertanyaan umum</h2>
             <div className="faq-list">
               {questions.map(({ question, answer }) => (
-                <details key={question}>
+                <LandingDisclosure key={question}>
                   <summary>{question}<ChevronDown size={19} aria-hidden="true" /></summary>
                   <p>{answer}</p>
-                </details>
+                </LandingDisclosure>
               ))}
             </div>
           </div>
@@ -85,6 +117,7 @@ export default function Home() {
         <div className="landing-container footer-layout">
           <BrandLink />
           <nav aria-label="Tautan bagian bawah">
+            <a href="#fitur">Rencana fitur</a>
             <a href="#panduan">Panduan transaksi</a>
             <Link href="/akun/keamanan">Keamanan akun</Link>
           </nav>

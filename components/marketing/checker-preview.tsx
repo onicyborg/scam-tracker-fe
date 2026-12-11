@@ -18,7 +18,7 @@ export function CheckerPreview() {
   return (
     <div className="checker-stage">
       <div className="checker-stage-grid" aria-hidden="true" />
-      <div className="checker-preview" id="pratinjau" tabIndex={-1}>
+      <div className="checker-preview" id="pratinjau" tabIndex={-1} data-lenis-prevent>
         <div className="checker-header">
           <span className="checker-header-icon"><ScanLine size={21} aria-hidden="true" /></span>
           <h2>Cek tujuan transaksi</h2>
