@@ -34,8 +34,10 @@ export async function forwardChecker(path: string, request?: Request) {
     });
     const outgoing = new Headers(headers);
     outgoing.set('Content-Type', 'application/json');
-    const retryAfter = result.headers.get('retry-after');
-    if (retryAfter) outgoing.set('Retry-After', retryAfter);
+    for (const key of ['retry-after', 'x-request-id']) {
+      const value = result.headers.get(key);
+      if (value) outgoing.set(key, value);
+    }
     return new Response(result.body, { status: result.status, headers: outgoing });
   } catch {
     return Response.json({ status: 'SERVICE_UNAVAILABLE' }, { status: 503, headers });
