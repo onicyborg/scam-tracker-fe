@@ -5,9 +5,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { format, formatISO, parseISO } from 'date-fns';
 import { id as indonesian } from 'date-fns/locale';
-import { ArrowLeft, CalendarDays, CheckCircle2, CircleAlert, FileText, Landmark, LockKeyhole, Save, Send } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CheckCircle2, CircleAlert, FileText, Landmark, LockKeyhole, Save, Send, Upload } from 'lucide-react';
 import { agreement, categories, losses, relations, type ReportFields, type ReportView } from '@/contracts/reports-v1';
 import type { Providers } from '@/contracts/checker-v1';
+import { parseQris } from '@/contracts/qris-v1';
+import { qrImageTypes, readQrImage } from '@/components/checker/read-qr';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -61,6 +63,11 @@ export function ReportEditor({ id }: { id?: string }) {
   const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [qrCandidates, setQrCandidates] = useState<{ value: string; lastDigits: string }[]>([]);
+  const [selectedQr, setSelectedQr] = useState('');
+  const [qrError, setQrError] = useState('');
+  const [readingQr, setReadingQr] = useState(false);
+  const qrFile = useRef<HTMLInputElement>(null);
   const attempt = useRef<{ signature: string; key: string } | null>(null);
 
   const refresh = useCallback(async () => {
@@ -96,9 +103,38 @@ export function ReportEditor({ id }: { id?: string }) {
     setDatePickerOpen(false);
   }
 
+  function selectTargetType(next: string) {
+    setType(next);
+    setQrCandidates([]);
+    setSelectedQr('');
+    setQrError('');
+  }
+
+  async function readQris(file: File) {
+    setReadingQr(true);
+    setQrError('');
+    setFieldErrors(errors => ({ ...errors, target: '' }));
+    setQrCandidates([]);
+    setSelectedQr('');
+    try {
+      const codes = await readQrImage(file);
+      const candidates = codes.flatMap(value => {
+        const result = parseQris(value);
+        return result.status === 'VALID' ? [{ value, lastDigits: result.nmid.slice(-4) }] : [];
+      });
+      setQrCandidates(candidates);
+      if (candidates.length === 1) setSelectedQr(candidates[0].value);
+      if (!candidates.length) setQrError(codes.length
+        ? 'QRIS dengan identitas merchant yang didukung tidak ditemukan. Coba gambar QRIS lain.'
+        : 'Kode QR tidak terbaca. Coba foto atau screenshot yang lebih jelas.');
+    } catch (cause) {
+      setQrError(cause instanceof Error ? cause.message : 'Gambar tidak dapat dibaca. Coba berkas lain.');
+    } finally { setReadingQr(false); }
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || readingQr || (type === 'QRIS' && qrCandidates.length > 1 && !selectedQr)) return;
     const fields = formFields(event.currentTarget, type);
     setPending(true); setError(''); setNotice(''); setFieldErrors({});
     try {
@@ -106,7 +142,7 @@ export function ReportEditor({ id }: { id?: string }) {
         await reportRequest('/reports/' + report.id, writeReport('PATCH', { expectedVersion: report.version, fields }));
         await refresh();
         setDirty(false);
-        setType('');
+        selectTargetType('');
         setNotice('Perubahan tersimpan.');
       } else {
         const created = await reportRequest<ReportView>('/reports', writeReport('POST', fields));
@@ -271,7 +307,7 @@ export function ReportEditor({ id }: { id?: string }) {
                   </p>}
                   {editable && <>
                     <div className={type === 'BANK' || type === 'WALLET' ? "grid min-w-0 gap-3 sm:grid-cols-2" : "grid min-w-0"}>
-                      {field('target', 'Jenis tujuan', props => <NativeSelect {...props} className="w-full" value={type} onChange={event => setType(event.target.value)}>
+                      {field('target', 'Jenis tujuan', props => <NativeSelect {...props} className="w-full" value={type} disabled={readingQr} onChange={event => selectTargetType(event.target.value)}>
                         <NativeSelectOption key="placeholder" value="">{fields?.target ? 'Pertahankan tujuan tersimpan' : 'Pilih jenis tujuan'}</NativeSelectOption>
                         <NativeSelectOption value="BANK">Rekening</NativeSelectOption>
                         <NativeSelectOption value="WALLET">Dompet digital</NativeSelectOption>
@@ -282,9 +318,34 @@ export function ReportEditor({ id }: { id?: string }) {
                         {catalog?.map(item => <NativeSelectOption key={item.code} value={item.code}>{item.label}</NativeSelectOption>)}
                       </NativeSelect>)}
                     </div>
-                    {type && field('targetValue', type === 'QRIS' ? 'Payload QRIS' : 'Nomor tujuan', props => type === 'QRIS'
-                      ? <Textarea {...props} name="targetValue" maxLength={1024} rows={2} autoComplete="off" />
-                      : <Input {...props} name="targetValue" inputMode="tel" maxLength={32} autoComplete="off" />)}
+                    {type === 'QRIS' ? <Field className="gap-1.5">
+                      <Button type="button" variant="outline" className="h-11 justify-start md:h-9" disabled={readingQr}
+                        aria-describedby="report-qris-help" onClick={() => qrFile.current?.click()}>
+                        <Upload aria-hidden="true" />{readingQr ? 'Membaca QRIS…' : 'Pilih gambar QRIS'}
+                      </Button>
+                      <Input ref={qrFile} type="file" className="hidden" accept={qrImageTypes.join(',')} onChange={event => {
+                        const file = event.currentTarget.files?.[0];
+                        event.currentTarget.value = '';
+                        if (file) void readQris(file);
+                      }} />
+                      <input type="hidden" name="targetValue" value={selectedQr} />
+                      <FieldDescription id="report-qris-help">Pilih foto atau screenshot JPG, PNG, atau WEBP hingga 8 MiB. Gambar dibaca di perangkatmu.</FieldDescription>
+                      {qrError && <FieldError>{qrError}</FieldError>}
+                      {qrCandidates.length > 1 && <>
+                        <FieldLabel htmlFor="report-qris-choice">Pilih QRIS yang ingin dilaporkan</FieldLabel>
+                        <NativeSelect id="report-qris-choice" className="w-full" value={qrCandidates.findIndex(candidate => candidate.value === selectedQr)}
+                          onChange={event => setSelectedQr(qrCandidates[Number(event.target.value)]?.value ?? '')}>
+                          <NativeSelectOption key="placeholder" value={-1}>Pilih salah satu kode</NativeSelectOption>
+                          {qrCandidates.map((candidate, index) => <NativeSelectOption key={candidate.value} value={index}>
+                            QRIS {index + 1} · ••••{candidate.lastDigits}
+                          </NativeSelectOption>)}
+                        </NativeSelect>
+                      </>}
+                      {selectedQr && <p role="status" className="flex items-center gap-2 text-sm text-primary">
+                        <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />QRIS siap digunakan sebagai tujuan laporan.
+                      </p>}
+                    </Field> : type && field('targetValue', 'Nomor tujuan', props =>
+                      <Input {...props} name="targetValue" inputMode="tel" maxLength={32} autoComplete="off" />)}
                     {fields?.target && !type && <Field orientation="horizontal" className="gap-2.5">
                       <Checkbox id="report-remove-target" name="removeTarget" onCheckedChange={() => setDirty(true)} />
                       <FieldLabel htmlFor="report-remove-target" className="min-h-7 cursor-pointer font-normal">Hapus tujuan dari draft</FieldLabel>
@@ -308,7 +369,8 @@ export function ReportEditor({ id }: { id?: string }) {
                 </section>
               </FieldSet>
               {editable && <CardFooter className="justify-end border-t border-border bg-muted/35 pb-3 sm:px-5">
-                <Button type="submit" className="h-11 w-full sm:w-auto md:h-9" disabled={pending}>
+                <Button type="submit" className="h-11 w-full sm:w-auto md:h-9"
+                  disabled={pending || readingQr || (type === 'QRIS' && qrCandidates.length > 1 && !selectedQr)}>
                   <Save aria-hidden="true" />{id ? 'Simpan perubahan' : 'Simpan draft'}
                 </Button>
               </CardFooter>}

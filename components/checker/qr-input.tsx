@@ -3,11 +3,7 @@
 import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import { MAX_QRIS_BYTES, parseQris } from '@/contracts/qris-v1';
 import { Button } from '@/components/ui/button';
-import { readQr } from './read-qr';
-
-const imageTypes = ['image/jpeg', 'image/png', 'image/webp'];
-const maxImageBytes = 8 * 1024 * 1024;
-const maxImagePixels = 16_000_000;
+import { qrImageTypes, readQr, readQrImage } from './read-qr';
 
 export function QrInput({ payload, selectPayload }: { payload: string; selectPayload: (value: string) => void }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -46,24 +42,14 @@ export function QrInput({ payload, selectPayload }: { payload: string; selectPay
     setCandidates([]);
     selectPayload('');
     setError('');
-    if (!imageTypes.includes(image.type) || image.size > maxImageBytes) {
-      setError('Pilih gambar JPG, PNG, atau WEBP dengan ukuran maksimal 8 MB.');
-      return;
-    }
     setBusy(true);
     try {
-      const bitmap = await createImageBitmap(image);
-      const pixels = bitmap.width * bitmap.height;
-      bitmap.close();
-      if (pixels > maxImagePixels) throw new Error('IMAGE_TOO_LARGE');
-      const codes = await readQr(image);
+      const codes = await readQrImage(image);
       if (generation.current !== attempt) return;
       accept(codes);
       if (!codes.length) setError('Kode QR tidak terbaca. Coba foto yang lebih jelas.');
     } catch (cause) {
-      if (generation.current === attempt) setError(cause instanceof Error && cause.message === 'IMAGE_TOO_LARGE'
-        ? 'Resolusi gambar terlalu besar. Pilih gambar yang lebih kecil.'
-        : 'Gambar tidak dapat dibaca. Coba berkas lain.');
+      if (generation.current === attempt) setError(cause instanceof Error ? cause.message : 'Gambar tidak dapat dibaca. Coba berkas lain.');
     } finally {
       if (generation.current === attempt) setBusy(false);
     }
@@ -124,7 +110,7 @@ export function QrInput({ payload, selectPayload }: { payload: string; selectPay
   }
 
   function paste(event: ClipboardEvent<HTMLTextAreaElement>) {
-    const item = Array.from(event.clipboardData.files).find(file => imageTypes.includes(file.type));
+    const item = Array.from(event.clipboardData.files).find(file => qrImageTypes.includes(file.type));
     if (item) {
       event.preventDefault();
       void readImage(item);
@@ -137,7 +123,7 @@ export function QrInput({ payload, selectPayload }: { payload: string; selectPay
         <Button type="button" variant="outline" onClick={camera ? stop : startCamera}>{camera ? 'Tutup kamera' : 'Pindai dengan kamera'}</Button>
         <label className="checker-file">
           Unggah gambar
-          <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Unggah gambar QRIS" onChange={event => {
+          <input type="file" accept={qrImageTypes.join(',')} aria-label="Unggah gambar QRIS" onChange={event => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = '';
             if (file) void readImage(file);
