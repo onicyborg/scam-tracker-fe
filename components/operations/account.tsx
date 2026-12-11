@@ -93,7 +93,7 @@ export function PrivacyRequests({ staff = false }: { staff?: boolean }) {
   return <div className="grid gap-4">
     <h1 className="text-3xl font-semibold tracking-tight">Permintaan privasi</h1>
     <OperationState loading={!data && !error} error={message || error} />
-    {staff ? <OperationField id="privacy-state" label="Status"><NativeSelect id="privacy-state" value={state} onChange={event => { setState(event.target.value); setCursor(''); }}>
+    {staff ? <OperationField id="privacy-state" label="Status"><NativeSelect id="privacy-state" value={state} disabled={pending} onChange={event => { setState(event.target.value); setCursor(''); }}>
       <NativeSelectOption value="OPEN">Terbuka</NativeSelectOption><NativeSelectOption value="RESOLVED">Selesai</NativeSelectOption>
     </NativeSelect></OperationField>
     : <Card size="sm" className="max-w-xl"><CardContent><form className="grid gap-3" onSubmit={event => void save(event)}>
@@ -113,7 +113,7 @@ export function PrivacyRequests({ staff = false }: { staff?: boolean }) {
         <Button className="w-fit" disabled={pending}>Catat keputusan</Button>
       </form>}
     </CardContent></Card>)}
-    {staff && cursor && <Button className="w-fit" variant="outline" onClick={() => setCursor('')}>Halaman pertama</Button>}
-    {data && !Array.isArray(data) && data.nextCursor && <Button className="w-fit" variant="outline" onClick={() => setCursor(data.nextCursor ?? '')}>Berikutnya</Button>}
+    {staff && cursor && <Button className="w-fit" variant="outline" disabled={pending} onClick={() => setCursor('')}>Halaman pertama</Button>}
+    {data && !Array.isArray(data) && data.nextCursor && <Button className="w-fit" variant="outline" disabled={pending} onClick={() => setCursor(data.nextCursor ?? '')}>Berikutnya</Button>}
   </div>;
 }
