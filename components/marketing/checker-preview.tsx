@@ -47,13 +47,18 @@ export function CheckerPreview() {
             <Search size={17} aria-hidden="true" />
             {showResult ? 'Sembunyikan contoh hasil' : 'Lihat contoh hasil'}
           </button>
-          <div className="checker-feedback" id="preview-result" aria-live="polite">
-            {showResult
-              ? <div className="checker-result">
+          <div className="checker-feedback" aria-live="polite">
+            <div className="checker-feedback-panel" aria-hidden={showResult}>
+              <p>{example.description}</p>
+            </div>
+            <div className="checker-feedback-panel" id="preview-result" aria-hidden={!showResult}>
+              <div>
+                <div className="checker-result">
                   <CircleHelp size={18} aria-hidden="true" />
                   <div><strong>Belum ada laporan yang dipublikasikan</strong><p>Contoh status. Selalu pastikan kembali identitas penerima.</p></div>
                 </div>
-              : <p>{example.description}</p>}
+              </div>
+            </div>
           </div>
         </div>
       </div>

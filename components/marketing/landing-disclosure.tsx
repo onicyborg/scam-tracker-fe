@@ -19,5 +19,5 @@ export function LandingDisclosure({ children, group }: { children: ReactNode; gr
     }
   }
 
-  return <details name={group} onToggle={animateDetails}>{children}</details>;
+  return <details className="landing-disclosure" name={group} onToggle={animateDetails}>{children}</details>;
 }
