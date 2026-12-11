@@ -1,14 +1,12 @@
 'use client';
 
 import { type FormEvent, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AccountHeading } from './account-heading';
 import { AccountInput } from './account-input';
 
 export function MfaForm({ enrollment = false, enabled = false }: { enrollment?: boolean; enabled?: boolean }) {
-  const router = useRouter();
   const [recovery, setRecovery] = useState(false);
   const [setup, setSetup] = useState<{ key: string; backupCodes: string[] } | null>(null);
   const [active, setActive] = useState(enabled);
@@ -35,7 +33,7 @@ export function MfaForm({ enrollment = false, enabled = false }: { enrollment?: 
         setActive(true);
         setSetup(null);
       } else {
-        router.replace('/akun/keamanan');
+        window.location.replace('/akun/keamanan');
       }
     } catch {
       setError('Verifikasi belum berhasil. Periksa isianmu atau masuk kembali.');

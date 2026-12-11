@@ -2,7 +2,6 @@
 
 import { type FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { CircleCheck, LogOut, Mail, MessageCircle, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MfaForm } from '../../mfa-form';
@@ -31,7 +30,6 @@ const errors: Record<string, string> = {
 };
 
 export default function SecurityPage() {
-  const router = useRouter();
   const [account, setAccount] = useState<Account | null>();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -90,7 +88,7 @@ export default function SecurityPage() {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
       });
       if (!response.ok) throw new Error();
-      router.replace('/masuk');
+      window.location.replace('/masuk');
     } catch {
       setError('Sesi belum bisa ditutup. Coba lagi.');
     }
