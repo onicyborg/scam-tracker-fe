@@ -99,7 +99,10 @@ export default function SecurityPage() {
       <div className="security-titlebar">
         <AccountHeading title="Keamanan akun" icon={ShieldCheck}>Kelola kontak, sesi aktif, dan cara kamu masuk.</AccountHeading>
         {account && !account.recoveryRequired && (
-          <Button variant="outline" onClick={() => void signOut()}><LogOut aria-hidden="true" /> Keluar</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline"><Link href="/dashboard">Laporan saya</Link></Button>
+            <Button variant="outline" onClick={() => void signOut()}><LogOut aria-hidden="true" /> Keluar</Button>
+          </div>
         )}
       </div>
       {error && <p role="alert" className="account-notice">{error}</p>}

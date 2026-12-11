@@ -1,0 +1,10 @@
+@media (max-width: 47.99rem) {
+  .reports-shell :where([data-slot="input"], [data-slot="native-select"]) {
+    min-height: 2.75rem;
+    font-size: max(1rem, 16px);
+  }
+
+  .reports-shell :where([data-slot="textarea"]) {
+    font-size: max(1rem, 16px);
+  }
+}
