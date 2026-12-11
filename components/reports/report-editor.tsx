@@ -3,9 +3,19 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ArrowLeft, CalendarDays, CheckCircle2, CircleAlert, FileText, Landmark, LockKeyhole, Save, Send } from 'lucide-react';
 import { agreement, categories, losses, relations, type ReportFields, type ReportView } from '@/contracts/reports-v1';
 import type { Providers } from '@/contracts/checker-v1';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Field, FieldDescription, FieldError, FieldLabel, FieldSet } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 import { ReportRequestError, reportError, reportLabels, reportRequest, writeReport } from './api';
 import { EvidencePanel } from './evidence-panel';
 
@@ -119,81 +129,182 @@ export function ReportEditor({ id }: { id?: string }) {
     finally { setPending(false); }
   }
 
-  function issue(name: string) {
-    return fieldErrors[name] ? <small className="!text-destructive">{fieldErrors[name]}</small> : null;
+  function field(name: string, label: string, render: (props: {
+    id: string; 'aria-invalid': boolean; 'aria-describedby'?: string;
+  }) => React.ReactNode) {
+    const error = fieldErrors[name];
+    const inputId = 'report-' + name;
+    return (
+      <Field data-invalid={Boolean(error)} className="min-w-0 gap-1.5">
+        <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
+        {render({ id: inputId, 'aria-invalid': Boolean(error), 'aria-describedby': error ? inputId + '-error' : undefined })}
+        {error && <FieldError id={inputId + '-error'}>{error}</FieldError>}
+      </Field>
+    );
   }
 
   const editable = !report || ['DRAFT', 'NEEDS_EVIDENCE', 'APPROVED'].includes(report.state);
   const fields = report?.fields;
   const catalog = type === 'BANK' ? providers?.banks : providers?.wallets;
+  const formattedDate = report && new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(new Date(report.updatedAt));
+
   return (
     <>
-      <div className="report-intro">
-        <h1>{id ? 'Detail laporan' : 'Buat laporan'}</h1>
-        <p>{report ? reportLabels[report.state] : 'Simpan sebagai draft privat. Kamu bisa melengkapi bukti kemudian.'}</p>
+      <Button asChild variant="ghost" className="-ml-2.5 mb-2 h-11 md:h-8" size="sm">
+        <Link href="/laporan"><ArrowLeft aria-hidden="true" />Laporan saya</Link>
+      </Button>
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{id ? 'Detail laporan' : 'Buat laporan'}</h1>
+          {report ? <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+            <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
+            Diperbarui {formattedDate}
+          </p> : !id && <p className="mt-1 flex items-start gap-2 text-sm text-muted-foreground">
+            <LockKeyhole className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+            Simpan kronologi sebagai draft privat. Bukti bisa ditambahkan setelah draft tersimpan.
+          </p>}
+        </div>
+        {report && <Badge variant={report.state === 'DRAFT' ? 'outline' : 'secondary'} className="mt-1">{reportLabels[report.state]}</Badge>}
       </div>
-      {error && <p className="report-message mb-4" role="alert">{error}</p>}
-      {notice && <p className="report-message mb-4" role="status">{notice}</p>}
-      {loadError ? <p className="report-message" role="alert">{loadError} <Link href="/masuk" className="underline">Masuk</Link></p>
-        : id && !report ? <p role="status">Memuat laporan…</p> : (
-        <div className="report-grid">
-          <section className="report-box">
-            <form className="report-form" onSubmit={save} onChange={() => setDirty(true)}>
-              <h2>Rincian kejadian</h2>
-              <fieldset disabled={!editable || pending} className="report-form">
-                <label>Kronologi<textarea name="chronology" rows={6} maxLength={8000} defaultValue={fields?.chronology} />{issue('chronology')}</label>
-                <div className="report-inline">
-                  <label>Kategori<select name="category" defaultValue={fields?.category ?? ''}>
-                    <option value="">Pilih kategori</option>{reference.categories.map(category => <option key={category.code} value={category.code}>{category.label}</option>)}
-                  </select>{issue('category')}</label>
-                  <label>Tanggal kejadian<input type="date" name="occurredOn" defaultValue={fields?.occurredOn} /></label>
-                </div>
-                <label>Hubungan dengan kejadian<select name="relationship" defaultValue={fields?.relationship ?? ''}>
-                  <option value="">Pilih hubungan</option>{Object.entries(relations).map(([code,label]) => <option key={code} value={code}>{label}</option>)}
-                </select>{issue('relationship')}</label>
-                <label>Kerugian<select name="loss" value={loss ?? ''} onChange={event => setLoss((event.target.value || undefined) as ReportFields['loss'])}>
-                  <option value="">Pilih status kerugian</option>{Object.entries(losses).map(([code,label]) => <option key={code} value={code}>{label}</option>)}
-                </select>{issue('loss')}</label>
-                {loss === 'KNOWN_AMOUNT' && <div className="report-inline">
-                  <label>Nominal<input name="amountMinor" inputMode="numeric" pattern="[0-9]{1,15}" maxLength={15} defaultValue={fields?.amountMinor} />{issue('amountMinor')}</label>
-                  <label>Mata uang<select name="currency" defaultValue={fields?.currency ?? ''}>
-                    <option value="">Pilih mata uang</option><option>IDR</option><option>USD</option><option>SGD</option><option>MYR</option>
-                  </select>{issue('currency')}</label>
-                </div>}
-                <h2>Tujuan pembayaran</h2>
-                {fields?.target && <p className="text-sm">Tersimpan: {fields.target.namespace} {fields.target.masked}</p>}
-                <label>Jenis tujuan<select value={type} onChange={event => setType(event.target.value)}>
-                  <option value="">{fields?.target ? 'Pertahankan tujuan tersimpan' : 'Pilih jenis tujuan'}</option>
-                  <option value="BANK">Rekening</option><option value="WALLET">Dompet digital</option><option value="QRIS">QRIS</option>
-                </select>{issue('target')}</label>
-                {type && type !== 'QRIS' && <label>Penyedia<select name="provider" key={type}>
-                  <option value="">Pilih penyedia</option>{catalog?.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
-                </select></label>}
-                {type && (type === 'QRIS' ? <label>Payload QRIS<textarea name="targetValue" maxLength={1024} rows={2} autoComplete="off" /></label>
-                  : <label>Nomor tujuan<input name="targetValue" inputMode="tel" maxLength={32} autoComplete="off" /></label>)}
-                {fields?.target && !type && <label className="report-accept"><input type="checkbox" name="removeTarget" />Hapus tujuan dari draft</label>}
-              </fieldset>
-              {editable && <div className="report-actions"><Button type="submit" disabled={pending}>{id ? 'Simpan perubahan' : 'Simpan draft'}</Button></div>}
-            </form>
-          </section>
-          {report && <div className="grid gap-4">
+      {error && <Alert variant="destructive" className="mb-4"><CircleAlert aria-hidden="true" /><AlertDescription>{error}</AlertDescription></Alert>}
+      {notice && <Alert role="status" className="mb-4"><CheckCircle2 className="text-primary" aria-hidden="true" /><AlertDescription>{notice}</AlertDescription></Alert>}
+      {loadError ? <Alert variant="destructive">
+        <CircleAlert aria-hidden="true" />
+        <AlertDescription>{loadError} <Link href="/masuk" className="font-medium underline">Masuk</Link></AlertDescription>
+      </Alert> : id && !report ? <div role="status" className="grid gap-3 sm:grid-cols-2">
+        <span className="sr-only">Memuat laporan…</span><Skeleton className="h-40" /><Skeleton className="h-40" />
+      </div> : (
+        <div className={report ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]' : undefined}>
+          {!editable && fields ? <Card size="sm" className="gap-3">
+            <CardHeader>
+              <h2 className="flex items-center gap-2 text-base font-semibold"><FileText className="size-4 text-primary" aria-hidden="true" />Rincian laporan</h2>
+            </CardHeader>
+            <CardContent>
+              <dl className="grid gap-3 sm:grid-cols-2">
+                {[
+                  ['Kronologi', fields.chronology],
+                  ['Kategori', reference.categories.find(category => category.code === fields.category)?.label ?? fields.category],
+                  ['Tanggal kejadian', fields.occurredOn && new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(fields.occurredOn))],
+                  ['Hubungan dengan kejadian', fields.relationship && relations[fields.relationship]],
+                  ['Tujuan pembayaran', fields.target && [fields.target.namespace, fields.target.masked].join(' ')],
+                  ['Status kerugian', fields.loss && losses[fields.loss]],
+                  ['Nominal', fields.amountMinor && fields.currency && [fields.currency, new Intl.NumberFormat('id-ID').format(Number(fields.amountMinor))].join(' ')],
+                ].map(([label, value]) => value && <div key={label} className={label === 'Kronologi' ? 'border-b border-border pb-3 sm:col-span-2' : 'min-w-0'}>
+                  <dt className="mb-1 text-sm text-muted-foreground">{label}</dt>
+                  <dd className="wrap-break-word text-sm whitespace-pre-wrap">{value}</dd>
+                </div>)}
+              </dl>
+            </CardContent>
+          </Card> : <form className="min-w-0" onSubmit={save} onChange={() => setDirty(true)}>
+            <Card size="sm" className="gap-0 pb-0">
+              <FieldSet disabled={!editable || pending} className={report ? 'gap-0' : 'gap-0 lg:grid lg:grid-cols-[minmax(0,1.18fr)_minmax(0,1fr)]'}>
+                <section className="grid content-start gap-3.5 p-4 pt-0 sm:px-5">
+                  <h2 className="flex items-center gap-2 text-base font-semibold">
+                    <FileText className="size-4 text-primary" aria-hidden="true" />Rincian kejadian
+                  </h2>
+                  {field('chronology', 'Kronologi', props => <Textarea {...props} name="chronology" rows={3} maxLength={8000}
+                    defaultValue={fields?.chronology} className="min-h-24 resize-y" />)}
+                  <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                    {field('category', 'Kategori', props => <NativeSelect {...props} className="w-full" name="category" defaultValue={fields?.category ?? ''}>
+                      <NativeSelectOption key="placeholder" value="">Pilih kategori</NativeSelectOption>
+                      {reference.categories.map(category => <NativeSelectOption key={category.code} value={category.code}>{category.label}</NativeSelectOption>)}
+                    </NativeSelect>)}
+                    {field('occurredOn', 'Tanggal kejadian', props => <Input {...props} name="occurredOn" type="date" defaultValue={fields?.occurredOn} />)}
+                  </div>
+                  {field('relationship', 'Hubungan dengan kejadian', props => <NativeSelect {...props} className="w-full" name="relationship" defaultValue={fields?.relationship ?? ''}>
+                    <NativeSelectOption key="placeholder" value="">Pilih hubungan</NativeSelectOption>
+                    {Object.entries(relations).map(([code, label]) => <NativeSelectOption key={code} value={code}>{label}</NativeSelectOption>)}
+                  </NativeSelect>)}
+                </section>
+                <section className={report ? 'grid content-start gap-3.5 border-t border-border p-4 sm:px-5'
+                  : 'grid content-start gap-3.5 border-t border-border p-4 sm:px-5 lg:border-t-0 lg:border-l lg:pt-0'}>
+                  <h2 className="flex items-center gap-2 text-base font-semibold">
+                    <Landmark className="size-4 text-primary" aria-hidden="true" />Tujuan pembayaran
+                  </h2>
+                  {fields?.target && <p className="wrap-break-word rounded-md bg-muted px-3 py-2 text-sm font-medium">
+                    {fields.target.namespace} {fields.target.masked}
+                  </p>}
+                  {editable && <>
+                    <div className={type === 'BANK' || type === 'WALLET' ? "grid min-w-0 gap-3 sm:grid-cols-2" : "grid min-w-0"}>
+                      {field('target', 'Jenis tujuan', props => <NativeSelect {...props} className="w-full" value={type} onChange={event => setType(event.target.value)}>
+                        <NativeSelectOption key="placeholder" value="">{fields?.target ? 'Pertahankan tujuan tersimpan' : 'Pilih jenis tujuan'}</NativeSelectOption>
+                        <NativeSelectOption value="BANK">Rekening</NativeSelectOption>
+                        <NativeSelectOption value="WALLET">Dompet digital</NativeSelectOption>
+                        <NativeSelectOption value="QRIS">QRIS</NativeSelectOption>
+                      </NativeSelect>)}
+                      {type && type !== 'QRIS' && field('provider', 'Penyedia', props => <NativeSelect {...props} className="w-full" name="provider" key={type}>
+                        <NativeSelectOption key="placeholder" value="">Pilih penyedia</NativeSelectOption>
+                        {catalog?.map(item => <NativeSelectOption key={item.code} value={item.code}>{item.label}</NativeSelectOption>)}
+                      </NativeSelect>)}
+                    </div>
+                    {type && field('targetValue', type === 'QRIS' ? 'Payload QRIS' : 'Nomor tujuan', props => type === 'QRIS'
+                      ? <Textarea {...props} name="targetValue" maxLength={1024} rows={2} autoComplete="off" />
+                      : <Input {...props} name="targetValue" inputMode="tel" maxLength={32} autoComplete="off" />)}
+                    {fields?.target && !type && <Field orientation="horizontal" className="gap-2.5">
+                      <Checkbox id="report-remove-target" name="removeTarget" onCheckedChange={() => setDirty(true)} />
+                      <FieldLabel htmlFor="report-remove-target" className="min-h-7 cursor-pointer font-normal">Hapus tujuan dari draft</FieldLabel>
+                    </Field>}
+                  </>}
+                  <div className="grid min-w-0 gap-3.5 border-t border-border pt-3.5">
+                    {field('loss', 'Status kerugian', props => <NativeSelect {...props} className="w-full" name="loss" value={loss ?? ''}
+                      onChange={event => setLoss((event.target.value || undefined) as ReportFields['loss'])}>
+                      <NativeSelectOption key="placeholder" value="">Pilih status kerugian</NativeSelectOption>
+                      {Object.entries(losses).map(([code, label]) => <NativeSelectOption key={code} value={code}>{label}</NativeSelectOption>)}
+                    </NativeSelect>)}
+                    {loss === 'KNOWN_AMOUNT' && <div className="grid min-w-0 gap-3 min-[360px]:grid-cols-[minmax(0,1fr)_minmax(0,.6fr)]">
+                      {field('amountMinor', 'Nominal', props => <Input {...props} name="amountMinor" inputMode="numeric" pattern="[0-9]{1,15}" maxLength={15}
+                        defaultValue={fields?.amountMinor} />)}
+                      {field('currency', 'Mata uang', props => <NativeSelect {...props} className="w-full" name="currency" defaultValue={fields?.currency ?? ''}>
+                        <NativeSelectOption key="placeholder" value="">Pilih mata uang</NativeSelectOption>
+                        {['IDR', 'USD', 'SGD', 'MYR'].map(currency => <NativeSelectOption key={currency}>{currency}</NativeSelectOption>)}
+                      </NativeSelect>)}
+                    </div>}
+                  </div>
+                </section>
+              </FieldSet>
+              {editable && <CardFooter className="justify-end border-t border-border bg-muted/35 pb-3 sm:px-5">
+                <Button type="submit" className="h-11 w-full sm:w-auto md:h-9" disabled={pending}>
+                  <Save aria-hidden="true" />{id ? 'Simpan perubahan' : 'Simpan draft'}
+                </Button>
+              </CardFooter>}
+            </Card>
+          </form>}
+          {report && <div className="grid min-w-0 content-start gap-4">
             <EvidencePanel reportId={report.id} items={report.evidence ?? []}
               editable={editable || report.state === 'PENDING_REVIEW'} refresh={refresh} />
-            {editable && <section className="report-box grid gap-3" aria-labelledby="report-submit-title">
-              <h2 id="report-submit-title">Kirim untuk ditinjau</h2>
-              {dirty && <p className="text-sm">Simpan perubahan sebelum mengirim.</p>}
-              {issue('evidence')}
-              {report.state === 'NEEDS_EVIDENCE' && <label className="report-form">Tanggapan
-                <textarea rows={3} maxLength={4000} value={response} onChange={event => setResponse(event.target.value)} />
-              </label>}
-              <label className="report-accept"><input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} />{reference.agreement.text}</label>
-              <div className="report-actions"><Button type="button" disabled={pending || dirty || !accepted} onClick={() => void submit()}>Kirim laporan</Button></div>
-            </section>}
-            {report.state !== 'DRAFT' && report.state !== 'RETRACTED' && <form className="report-box report-form" onSubmit={withdraw}>
-              <h2>Tarik laporan</h2>
-              <label>Alasan penarikan<textarea rows={2} required maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} /></label>
-              <div className="report-actions"><Button type="submit" variant="destructive" disabled={pending}>Tarik laporan</Button></div>
-            </form>}
+            {editable && <Card size="sm" className="gap-3">
+              <CardHeader><h2 className="text-base font-semibold">Kirim untuk ditinjau</h2></CardHeader>
+              <CardContent>
+                {dirty && <FieldDescription>Simpan perubahan sebelum mengirim.</FieldDescription>}
+                {fieldErrors.evidence && <FieldError>{fieldErrors.evidence}</FieldError>}
+                {report.state === 'NEEDS_EVIDENCE' && field('response', 'Tanggapan', props =>
+                  <Textarea {...props} rows={3} maxLength={4000} value={response} onChange={event => setResponse(event.target.value)} />)}
+                <Field orientation="horizontal" className="items-start gap-2.5 rounded-md bg-muted px-3 py-2.5">
+                  <Checkbox id="report-agreement" className="mt-0.5" checked={accepted} onCheckedChange={value => setAccepted(value === true)} />
+                  <FieldLabel htmlFor="report-agreement" className="min-h-7 cursor-pointer leading-relaxed font-normal">{reference.agreement.text}</FieldLabel>
+                </Field>
+              </CardContent>
+              <CardFooter>
+                <Button type="button" className="h-11 w-full md:h-9" disabled={pending || dirty || !accepted} onClick={() => void submit()}>
+                  <Send aria-hidden="true" />Kirim laporan
+                </Button>
+              </CardFooter>
+            </Card>}
+            {report.state !== 'DRAFT' && report.state !== 'RETRACTED' && <Card size="sm" className="gap-3">
+              <CardHeader>
+                <h2 className="text-base font-semibold">Tarik laporan</h2>
+                <CardDescription>Laporan yang ditarik berhenti ditinjau.</CardDescription>
+              </CardHeader>
+              <form className="grid gap-3" onSubmit={withdraw}>
+                <CardContent>
+                  {field('reason', 'Alasan penarikan', props => <Textarea {...props} rows={2} required maxLength={1000} value={reason}
+                    onChange={event => setReason(event.target.value)} />)}
+                </CardContent>
+                <CardFooter>
+                  <Button type="submit" variant="destructive" className="h-11 w-full md:h-9" disabled={pending || !reason.trim()}>Tarik laporan</Button>
+                </CardFooter>
+              </form>
+            </Card>}
           </div>}
         </div>
       )}

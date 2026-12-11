@@ -1,20 +1,26 @@
 import Link from 'next/link';
+import { Files, ShieldCheck } from 'lucide-react';
 import { BrandLink } from '@/components/brand-link';
+import { Button } from '@/components/ui/button';
 import './reports.css';
 
 export default function ReportLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="reports-shell">
-      <header className="report-header">
-        <div className="report-container">
+    <div className="reports-shell min-h-svh">
+      <header className="border-b border-border bg-card">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-5 gap-y-1 px-4 py-2 sm:px-6">
           <BrandLink />
-          <nav aria-label="Area akun">
-            <Link href="/dashboard">Laporan saya</Link>
-            <Link href="/akun/keamanan">Keamanan akun</Link>
+          <nav className="flex max-w-full items-center gap-1" aria-label="Area akun">
+            <Button asChild variant="secondary" className="h-11 md:h-9">
+              <Link href="/dashboard"><Files aria-hidden="true" />Laporan saya</Link>
+            </Button>
+            <Button asChild variant="ghost" className="h-11 md:h-9">
+              <Link href="/akun/keamanan"><ShieldCheck aria-hidden="true" />Keamanan akun</Link>
+            </Button>
           </nav>
         </div>
       </header>
-      <main className="report-container report-main">{children}</main>
+      <main className="mx-auto max-w-7xl px-4 pt-5 pb-8 sm:px-6 sm:pt-6">{children}</main>
     </div>
   );
 }
