@@ -190,34 +190,18 @@
 .report-steps h3 { font-size: 1rem; font-weight: 690; }
 .report-steps p { margin-top: .2rem; color: var(--landing-muted); font-size: .9rem; line-height: 1.55; max-width: 49ch; }
 .report-visual { display: none; }
-.report-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: .65rem .95rem;
-  border-radius: 8px;
-  border: 1px solid var(--report-plate-border);
-  color: var(--landing-mint);
-  background: var(--landing-stage);
-  font-size: .88rem;
-  font-weight: 650;
-  cursor: pointer;
-}
-.report-toggle:hover { background: var(--report-lower); }
 @supports (transform-style: preserve-3d) {
   @media (min-width: 840px) and (prefers-reduced-motion: no-preference) {
     .report-layout { grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr); }
     .report-visual {
-      position: relative;
       display: grid;
-      grid-template-rows: minmax(0, 1fr) auto;
+      place-items: center;
+      perspective: 850px;
       min-height: clamp(26rem, 43vw, 34rem);
       border: 1px solid var(--landing-line);
       border-radius: 15px;
       background: radial-gradient(ellipse at center, var(--report-lower), var(--landing-stage) 75%);
     }
-    .report-canvas { display: grid; place-items: center; perspective: 850px; }
     .report-stack {
       display: grid;
       width: min(62%, 270px);
@@ -245,7 +229,6 @@
     .report-layer-marks i { height: 3px; border-radius: 3px; background: currentColor; opacity: .5; }
     .report-layer-marks i:nth-child(2) { width: 82%; }
     .report-layer-marks i:nth-child(3) { width: 58%; }
-    .report-visual-actions { min-height: 68px; padding: 0 .7rem .7rem; text-align: center; }
   }
 }
 @media (max-width: 760px) {
