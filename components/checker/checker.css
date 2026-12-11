@@ -1,0 +1,24 @@
+/* Hallmark: form controls for the public checker. */
+.checker-fields { display: grid; gap: .45rem; min-width: 0; }
+.checker-fields label:not(.checker-file) { font-size: .85rem; font-weight: 650; }
+.checker-fields input:not([type=file], [type=radio]), .checker-fields select, .checker-fields textarea {
+  width: 100%; min-width: 0; min-height: 44px; padding: .45rem .65rem;
+  border: 1px solid var(--input); border-radius: 8px; background: var(--card); color: var(--foreground); font-size: 1rem;
+}
+.checker-fields label:not(:first-child) { margin-block-start: .2rem; }
+.checker-fields textarea { resize: vertical; }
+.checker-fields button { min-height: 44px; white-space: normal; }
+.checker-qr-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.checker-file {
+  position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: .45rem .6rem;
+  border: 1px solid var(--border); border-radius: 8px; font-size: .875rem; font-weight: 600; cursor: pointer;
+}
+.checker-file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.checker-file:focus-within { outline: 2px solid var(--brand-amber); outline-offset: 3px; }
+.checker-camera { width: 100%; max-height: 18rem; border-radius: 8px; background: var(--brand-navy); }
+.checker-camera[hidden] { display: none; }
+.checker-candidates { display: grid; gap: .3rem; }
+.checker-candidates label { display: flex; align-items: center; gap: .55rem; min-height: 44px; }
+.checker-error { color: var(--destructive); font-size: .87rem; }
+.checker-retry { color: var(--primary); min-height: 44px; text-decoration: underline; }
+.checker-submit:disabled { background: var(--muted); color: var(--muted-foreground); cursor: default; }

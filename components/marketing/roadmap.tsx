@@ -1,13 +1,7 @@
-import { ChevronDown, ClipboardList, FileDown, Fingerprint, MapPin, MessageCircle, Network, Search } from 'lucide-react';
+import { ChevronDown, ClipboardList, FileDown, Fingerprint, MapPin, MessageCircle, Network } from 'lucide-react';
 import { LandingDisclosure } from './landing-disclosure';
 
 const features = [
-  {
-    icon: Search,
-    title: 'Pengecekan publik',
-    summary: 'Rekening bank, dompet digital, dan QRIS.',
-    text: 'Siapa saja dapat mengecek tanpa akun. Pilih bank atau penyedia, atau pindai QRIS dari kamera maupun gambar. Jika ada kecocokan, hasil menampilkan ringkasan yang sudah diizinkan untuk publikasi dan informasi sanggahan yang relevan.',
-  },
   {
     icon: ClipboardList,
     title: 'Laporan dan pelacakan status',
@@ -51,7 +45,7 @@ export function Roadmap() {
     <section className="landing-container feature-section" id="fitur" aria-labelledby="feature-title">
       <div className="feature-heading">
         <h2 id="feature-title">Fitur yang sedang disiapkan</h2>
-        <p>ScamTracker akan dibuka bertahap, mulai dari pengecekan publik dan pelaporan hingga ruang kerja investigasi dan fitur komunitas.</p>
+        <p>ScamTracker akan dibuka bertahap, mulai dari pelaporan hingga ruang kerja investigasi dan fitur komunitas.</p>
       </div>
       <div className="feature-list">
         {features.map(({ title, summary, text, icon: Icon }) => (

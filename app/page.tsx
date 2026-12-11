@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { ArrowDown, ArrowRight, ChevronDown, CircleHelp, FileText, ScanLine, ShieldCheck, UserRound } from 'lucide-react';
 import { BrandLink } from '@/components/brand-link';
-import { CheckerPreview } from '@/components/marketing/checker-preview';
+import { CheckForm } from '@/components/checker/check-form';
 import { ExplodedReport } from '@/components/marketing/exploded-report';
 import { LandingDisclosure } from '@/components/marketing/landing-disclosure';
 import { LandingScroll } from '@/components/marketing/landing-scroll';
@@ -22,7 +22,7 @@ const practices = [
 const questions = [
   { question: 'Apa arti belum ada laporan?', answer: 'Artinya belum ada laporan yang dipublikasikan untuk tujuan yang dicek. Tetap cocokkan nama penerima dan pastikan detail pembayaran lewat kontak yang kamu percaya.' },
   { question: 'Apa yang perlu saya lakukan jika sudah terlanjur transfer?', answer: 'Segera hubungi bank atau penyedia pembayaran melalui kanal resminya. Simpan bukti transfer, percakapan, dan waktu kejadian untuk membantu penanganan.' },
-  { question: 'Bisakah saya memasukkan data transaksi saya sekarang?', answer: 'Pratinjau di halaman ini memakai data contoh. Pengecekan rekening, dompet digital, dan QRIS dengan data asli akan tersedia pada tahap berikutnya.' },
+  { question: 'Apakah saya perlu membuat akun untuk mengecek?', answer: 'Pengecekan rekening, dompet digital, dan QRIS dapat digunakan tanpa akun. Jangan masukkan PIN, OTP, atau kata sandi.' },
   { question: 'Informasi apa yang akan terlihat oleh publik?', answer: 'Hasil pengecekan dirancang untuk menampilkan ringkasan yang sudah ditinjau dan detail transaksi yang disamarkan. Draft, kontak pelapor, dan bukti asli hanya dapat diakses sesuai izin.' },
 ];
 
@@ -52,7 +52,9 @@ async function LandingAccountNav() {
   );
 }
 
-export default function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ jenis?: string }> }) {
+  const { jenis } = await searchParams;
+  const initialType = jenis === 'qris' || jenis === 'wallet' ? jenis : 'bank';
   return (
     <div className="landing-page">
       <LandingScroll />
@@ -78,11 +80,11 @@ export default function Home() {
               <h1 id="hero-title">Cek sebelum <span>kirim uang.</span></h1>
               <p>Kenali tujuan pembayaran sebelum transfer. ScamTracker membantu kamu memahami riwayat laporan terkait rekening, dompet digital, dan QRIS.</p>
               <div className="hero-actions">
-                <a className="landing-button" href="#pratinjau">Coba pratinjau <ArrowRight size={18} aria-hidden="true" /></a>
+                <a className="landing-button" href="#pratinjau">Cek sekarang <ArrowRight size={18} aria-hidden="true" /></a>
                 <a className="hero-guide" href="#panduan">Panduan transaksi <ArrowDown size={16} aria-hidden="true" /></a>
               </div>
             </div>
-            <CheckerPreview />
+            <CheckForm key={initialType} initialType={initialType} />
           </section>
           <div className="landing-container hero-foot">
             <CircleHelp size={17} aria-hidden="true" />

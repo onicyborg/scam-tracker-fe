@@ -4,7 +4,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'ScamTracker',
-  description: 'Panduan transaksi digital dan pratinjau pengecekan rekening, dompet digital, dan QRIS.',
+  description: 'Panduan transaksi digital dan pengecekan rekening, dompet digital, dan QRIS.',
   robots: { index: false, follow: false },
 };
 
