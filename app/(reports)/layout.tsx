@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Files, ShieldCheck } from 'lucide-react';
+import { Files, FolderOpen, ShieldCheck } from 'lucide-react';
 import { BrandLink } from '@/components/brand-link';
 import { Button } from '@/components/ui/button';
 import './reports.css';
@@ -17,6 +17,7 @@ export default function ReportLayout({ children }: { children: React.ReactNode }
             <Button asChild variant="ghost" className="h-11 md:h-9">
               <Link href="/akun/keamanan"><ShieldCheck aria-hidden="true" />Keamanan akun</Link>
             </Button>
+            <Button asChild variant="ghost" className="h-11 md:h-9"><Link href="/kasus"><FolderOpen aria-hidden="true" />Kasus</Link></Button>
             <Button asChild variant="ghost" className="h-11 md:h-9"><Link href="/notifikasi">Notifikasi</Link></Button>
           </nav>
         </div>
