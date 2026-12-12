@@ -119,7 +119,7 @@ export function Diagram({ snapshot, editable, onMove, onConnect, onRemoveEdge, o
         if (event.currentTarget instanceof SVGElement) event.currentTarget.focus();
       }}
       onKeyDownCapture={event => {
-        if (!editable || event.key !== 'Delete' || event.repeat || event.isComposing
+        if (!editable || event.key !== 'Delete' || event.repeat || event.nativeEvent.isComposing
           || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const target = event.target;
         if (!(target instanceof Element) || target.closest('a, input, textarea, select, [contenteditable="true"], [data-handleid]')) return;
