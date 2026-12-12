@@ -19,6 +19,8 @@ export default function ReportLayout({ children }: { children: React.ReactNode }
             </Button>
             <Button asChild variant="ghost" className="h-11 md:h-9"><Link href="/kasus"><FolderOpen aria-hidden="true" />Kasus</Link></Button>
             <Button asChild variant="ghost" className="h-11 md:h-9"><Link href="/notifikasi">Notifikasi</Link></Button>
+            <Button asChild variant="ghost" className="h-11 md:h-9"><Link href="/forum">Forum</Link></Button>
+            <Button asChild variant="ghost" className="h-11 md:h-9"><Link href="/peta">Peta</Link></Button>
           </nav>
         </div>
       </header>
