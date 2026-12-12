@@ -20,11 +20,11 @@ export function Diagram({ snapshot, editable, onMove }: {
   snapshot: { nodes: Pick<Snapshot['nodes'][number], 'id' | 'status' | 'position' | 'kind' | 'label'>[]; edges: Pick<Snapshot['edges'][number], 'id' | 'status' | 'from' | 'to' | 'kind'>[] }; editable: boolean; onMove(id: string, position: Point): void;
 }) {
   const [nodes, , onNodesChange] = useNodesState<Node>(snapshot.nodes.map(node => ({
-    id: node.id, position: { ...node.position }, data: { label: <><strong>{node.label}</strong><small className="block">{statusLabels[node.status]}</small></> },
-    className: 'case-graph-node', ariaLabel: nodeLabels[node.kind] + ', ' + node.label + ', ' + statusLabels[node.status],
+    id: node.id, position: { ...node.position }, data: { label: <><small>{nodeLabels[node.kind]}</small><strong>{node.label}</strong><small className="block">{statusLabels[node.status]}</small></> },
+    className: 'case-graph-node ' + node.status, ariaLabel: nodeLabels[node.kind] + ', ' + node.label + ', ' + statusLabels[node.status],
   })));
   const edges: Edge[] = snapshot.edges.map(edge => ({
-    id: edge.id, source: edge.from, target: edge.to, label: relationLabels[edge.kind],
+    id: edge.id, style: { stroke: edge.status === 'approved' ? 'var(--primary)' : 'var(--warning)', strokeDasharray: edge.status === 'approved' ? undefined : '5 4' }, source: edge.from, target: edge.to, label: relationLabels[edge.kind],
     ariaLabel: relationLabels[edge.kind] + ', ' + statusLabels[edge.status], selectable: false,
   }));
 
@@ -32,10 +32,10 @@ export function Diagram({ snapshot, editable, onMove }: {
     <ReactFlow nodes={nodes} edges={edges} fitView fitViewOptions={{ padding: 0.3, maxZoom: 1.15 }}
       nodesDraggable={editable} nodesConnectable={false} deleteKeyCode={null}
       onNodesChange={onNodesChange} onNodeDragStop={(_event, node) => onMove(node.id, node.position)}
-      zoomOnScroll={false} panOnScroll={false} colorMode="light"
+      zoomOnScroll={false} panOnScroll={false} colorMode="dark"
       ariaLabelConfig={{ 'controls.ariaLabel': 'Kontrol diagram' }}>
       <Controls showInteractive={false} />
-      <Background gap={18} size={1.5} color="var(--border)" />
+      <Background gap={20} size={1.5} color="var(--grid-dot)" />
     </ReactFlow>
   </div>;
 }

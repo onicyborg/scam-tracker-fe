@@ -233,7 +233,7 @@ export function ReportEditor({ id }: { id?: string }) {
       </Alert> : id && !report ? <div role="status" className="grid gap-3 sm:grid-cols-2">
         <span className="sr-only">Memuat laporan…</span><Skeleton className="h-40" /><Skeleton className="h-40" />
       </div> : (
-        <div className={report ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]' : undefined}>
+        <div className={report ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]' : 'grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_16rem]'}>
           {!editable && fields ? <Card size="sm" className="gap-3">
             <CardHeader>
               <h2 className="flex items-center gap-2 text-base font-semibold"><FileText className="size-4 text-primary" aria-hidden="true" />Rincian laporan</h2>
@@ -382,6 +382,7 @@ export function ReportEditor({ id }: { id?: string }) {
               </CardFooter>}
             </Card>
           </form>}
+          {!report && <aside className="space-y-3 rounded-lg border bg-card p-4 xl:sticky xl:top-5"><h2 className="font-semibold">Checklist pengiriman</h2><ul className="divide-y text-sm">{[['Tanggal kejadian',!!occurredOn],['Jenis tujuan pembayaran',!!type],['Status kerugian',!!loss]].map(([label,done]) => <li key={String(label)} className="flex justify-between gap-2 py-2"><span>{label}</span><span className={done?'text-primary':'text-muted-foreground'}>{done?'Terisi':'Belum diisi'}</span></li>)}</ul><p className="text-xs text-muted-foreground">Setelah draft tersimpan, lampirkan bukti untuk mengirim laporan.</p></aside>}
           {report && <div className="grid min-w-0 content-start gap-4">
             <EvidencePanel reportId={report.id} items={report.evidence ?? []}
               editable={editable || report.state === 'PENDING_REVIEW'} refresh={refresh} />

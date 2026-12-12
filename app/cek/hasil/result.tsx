@@ -12,10 +12,10 @@ const descriptions = {
   UNSUPPORTED_QR: ['Kode QR tidak didukung', 'Gunakan QRIS merchant atau cek rekening dan dompet digital secara langsung.'],
   INSUFFICIENT_IDENTIFIER: ['Identitas tujuan belum terbaca', 'Pindai ulang QRIS atau coba cek rekening atau dompet digital.'],
   AMBIGUOUS_MATCH: ['Tujuan transaksi belum dapat dipastikan', 'Pindai ulang QRIS atau periksa nomor dan penyedia yang kamu pilih.'],
-  NO_REPORTS_FOUND: ['Belum ada laporan yang dipublikasikan', 'Tetap cocokkan nama penerima dan detail pembayaran melalui kanal yang kamu percaya.'],
+  NO_REPORTS_FOUND: ['Belum ada laporan yang dipublikasikan', 'Belum ditemukan laporan publik yang cocok. Ini bukan jaminan transaksi aman.'],
   SERVICE_UNAVAILABLE: ['Pengecekan sedang tidak tersedia', 'Coba lagi beberapa saat. Hasil belum bisa diperiksa.'],
   RATE_LIMITED: ['Batas pengecekan tercapai', 'Tunggu sekitar satu menit sebelum mencoba lagi.'],
-  REPORTED: ['Ada laporan yang dipublikasikan', 'Laporan dan hasil pemeriksaan ini tidak menetapkan kesalahan hukum.'],
+  REPORTED: ['Ada laporan yang dipublikasikan', 'Terdapat laporan dugaan penipuan yang telah ditinjau.'],
   CORROBORATED: ['Ada laporan yang didukung sumber lain', 'Pertimbangkan informasi yang tersedia sebelum mengambil keputusan.'],
   OFFICIAL_CONFIRMATION: ['Ada konfirmasi resmi yang tercatat', 'Baca ringkasan dan pertimbangkan detail transaksi sebelum membayar.'],
 } as const;
@@ -49,7 +49,7 @@ export function CheckerResultView() {
       <p className="text-muted-foreground">{description}</p>
       {'display' in result && (
         <div className="space-y-3 rounded-lg border p-4">
-          <p className="font-semibold">{result.display.maskedIdentifier}</p>
+          <p className="break-all font-mono text-3xl sm:text-[40px]">{result.display.maskedIdentifier}</p>
           <p>{result.summary}</p>
           <p className="text-sm text-muted-foreground">
             {result.approvedReportCount} laporan dipublikasikan. Ditinjau {new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(result.reviewedAt))}.

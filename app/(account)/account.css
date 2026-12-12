@@ -68,3 +68,9 @@
 @media (prefers-reduced-motion: reduce) {
   .account-field input { transition: none; }
 }
+
+.account-shell {background:radial-gradient(circle,var(--grid-dot) 1px,transparent 1px) 0 0/20px 20px var(--background);--account-border:var(--border)}
+.account-content {display:block;max-width:420px}
+.account-access-art {display:none}
+.account-surface {border-radius:8px;min-height:auto;padding:24px}
+.account-heading h1 {font-size:24px}

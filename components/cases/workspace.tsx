@@ -1,4 +1,5 @@
 'use client';
+import { RoomPanels } from './room-panels';
 
 import Link from 'next/link';
 import { ArrowLeft, CalendarDays, Download, GitBranch, History, LockKeyhole, MapPin, Users } from 'lucide-react';
@@ -180,12 +181,8 @@ export function CaseWorkspace({ id }: { id: string }) {
       </div>}
       {detail && snapshot && <>
         {tab === 'overview' && <CaseOverview detail={detail} snapshot={snapshot} />}
-        {tab === 'room' && <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(20rem,2fr)]">
-          <CaseCanvas mayReview={detail.role === 'owner' || detail.role === 'moderator'} sourceMessage={sourceMessage} clearSource={() => setSourceMessage(undefined)} snapshot={snapshot} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion}
-          locked={busy || conflict} save={save} />
-          <aside className="min-w-0 rounded-xl border bg-card p-4 xl:sticky xl:top-4 xl:max-h-[90svh] xl:overflow-y-auto">
-            {detail.threadId ? <ForumThread id={detail.threadId} embedded canModerate={detail.role === 'owner' || detail.role === 'moderator'} onFinding={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion ? setSourceMessage : undefined} /> : <Forum caseId={id} />}
-          </aside></div>}
+        {tab === 'room' && <RoomPanels storageKey={'discussion-width:'+id} canvas={<CaseCanvas mayReview={detail.role === 'owner' || detail.role === 'moderator'} sourceMessage={sourceMessage} clearSource={() => setSourceMessage(undefined)} snapshot={snapshot} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion}
+          locked={busy || conflict} save={save} />} chat={detail.threadId ? <ForumThread id={detail.threadId} embedded canModerate={detail.role === 'owner' || detail.role === 'moderator'} onFinding={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion ? setSourceMessage : undefined} /> : <Forum caseId={id} />} />}
         {tab === 'timeline' && <CaseTimeline snapshot={snapshot} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion}
           locked={busy || conflict} save={save} />}
         {tab === 'map' && <PrivateMap id={id} events={snapshot.events} version={snapshot.version} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion} />}

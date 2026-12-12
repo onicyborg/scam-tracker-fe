@@ -1,13 +1,13 @@
 /* Hallmark: dark transaction workspace paired with an editorial field guide. */
 :root {
-  --landing-ink: #f2fbfa;
-  --landing-muted: #bfd1d7;
-  --landing-line: #2a444d;
-  --landing-stage: #102c36;
-  --landing-mint: #8ce5d7;
+  --landing-ink: var(--foreground);
+  --landing-muted: var(--muted-foreground);
+  --landing-line: var(--border);
+  --landing-stage: var(--canvas);
+  --landing-mint: var(--primary);
   --landing-mint-hover: #b8f7e9;
-  --landing-paper: #fff;
-  --landing-wash: #edf6f5;
+  --landing-paper: var(--card);
+  --landing-wash: var(--muted);
   --landing-shadow: #06151c55;
 }
 
