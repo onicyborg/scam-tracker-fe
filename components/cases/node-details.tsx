@@ -1,8 +1,9 @@
 'use client';
 
 import Image from 'next/image';
+import dynamic from 'next/dynamic';
+import { MapPin } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { DistrictCanvas } from '@/components/phase07/map-fallback';
 import { reportRequest } from '@/components/reports/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,6 +17,9 @@ const detailLabels: Record<Exclude<Kind, 'LOCATION'>, string> = {
   EVIDENCE: 'Keterangan bukti', EVENT: 'Ringkasan kejadian', PERSON: 'Keterangan tentang pihak yang disebut', OTHER: 'Isi catatan',
 };
 const emptyRegions: [] = [];
+const DistrictCanvas = dynamic(() => import('@/components/phase07/map-fallback').then(module => module.DistrictCanvas), {
+  loading: () => <p role="status" className="text-sm text-muted-foreground">Memuat peta…</p>,
+});
 const mapAttribution = <a className="text-[10px] text-muted-foreground underline" href="/maps/attribution.txt">© OpenStreetMap contributors</a>;
 
 export function NodeDetailFields({ kind, detail }: { kind: Kind; detail?: NodeDetail | null }) {
@@ -36,6 +40,7 @@ function LocationFields({ detail }: { detail?: Extract<NodeDetail, { latitude: n
   const [latitude, setLatitude] = useState(detail?.latitude.toString() ?? '');
   const [longitude, setLongitude] = useState(detail?.longitude.toString() ?? '');
   const [locating, setLocating] = useState(false);
+  const [showMap, setShowMap] = useState(false);
   const [error, setError] = useState('');
   function pick(point: { latitude: number; longitude: number }) {
     setLatitude(point.latitude.toFixed(6));
@@ -59,9 +64,14 @@ function LocationFields({ detail }: { detail?: Extract<NodeDetail, { latitude: n
   const points = latitude && longitude ? [{ latitude: Number(latitude), longitude: Number(longitude) }] : [];
   return <fieldset className="space-y-2 rounded-lg border p-3">
     <legend className="px-1 text-sm font-medium">Titik lokasi</legend>
-    <p className="text-xs text-muted-foreground">Klik peta atau masukkan kedua koordinat.</p>
-    <DistrictCanvas regions={emptyRegions} points={points} onPick={pick} compact />
-    {mapAttribution}
+    <Button type="button" size="sm" variant="outline" aria-expanded={showMap} onClick={() => setShowMap(value => !value)}>
+      {showMap ? 'Tutup peta' : 'Pilih di peta'}
+    </Button>
+    {showMap && <>
+      <p className="text-xs text-muted-foreground">Klik peta untuk memilih titik.</p>
+      <DistrictCanvas regions={emptyRegions} points={points} onPick={pick} compact />
+      {mapAttribution}
+    </>}
     <div className="grid grid-cols-2 gap-2">
       <label className="grid gap-1 text-sm"> Lintang
         <Input name="latitude" type="number" min={-90} max={90} step="any" required={!!longitude} value={latitude} onChange={event => setLatitude(event.target.value)} />
@@ -79,15 +89,31 @@ export function NodePreview({ detail, imageSource }: { detail?: NodeDetail | nul
   return <>
     {detail && ('text' in detail
       ? <p className="mt-2 line-clamp-3 break-all rounded bg-muted/65 px-2 py-1.5 text-xs text-foreground">{detail.text}</p>
-      : <figure className="mt-2 overflow-hidden rounded border">
-          <DistrictCanvas regions={emptyRegions} points={[detail]} compact />
-          <figcaption className="nodrag px-2 py-1 text-xs tabular-nums">
-            <span className="block">{detail.latitude}, {detail.longitude}</span>
-            {mapAttribution}
-          </figcaption>
-        </figure>)}
+      : <LocationPreview {...detail} />)}
     {imageSource && <ImagePreview source={imageSource} />}
   </>;
+}
+
+function LocationPreview({ latitude, longitude }: { latitude: number; longitude: number }) {
+  // Bounds of indonesia-node-preview.webp in equirectangular projection.
+  const left = (longitude - 93) / 50 * 100;
+  const top = (8 - latitude) / 21 * 100;
+  const withinPreview = left >= 0 && left <= 100 && top >= 0 && top <= 100;
+  return <figure className="mt-2 overflow-hidden rounded border">
+    {withinPreview && <div className="relative aspect-[12/5] bg-muted">
+      <Image unoptimized src="/maps/indonesia-node-preview.webp" width={240} height={100}
+        draggable={false} className="block h-auto w-full" alt="" />
+      <MapPin aria-hidden="true" className="pointer-events-none absolute size-4 -translate-x-1/2 -translate-y-[calc(100%-1px)] fill-primary text-primary-foreground"
+        style={{ left: `${left}%`, top: `${top}%` }} />
+    </div>}
+    <figcaption className="nodrag px-2 py-1 text-xs tabular-nums">
+      <span className="flex items-center gap-1">
+        {!withinPreview && <MapPin aria-hidden="true" className="size-3 shrink-0 text-primary" />}
+        {latitude}, {longitude}
+      </span>
+      {withinPreview && mapAttribution}
+    </figcaption>
+  </figure>;
 }
 
 function ImagePreview({ source }: { source: Source }) {
