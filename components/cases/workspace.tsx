@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft, CalendarDays, GitBranch, History, LockKeyhole, Users } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Download, GitBranch, History, LockKeyhole, MapPin, MessageSquareText, Users } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { Button } from '@/components/ui/button';
@@ -11,11 +11,17 @@ import { CaseCanvas, type SaveCase } from './canvas';
 import { CaseMembers } from './members';
 import { SourceList } from './source-fields';
 import { CaseTimeline } from './timeline';
+import { Forum } from '@/components/phase07/forum';
+import { PrivateMap } from '@/components/phase07/maps';
+import { ExportsPanel } from '@/components/phase07/exports';
 
 const tabs = [
   { id: 'overview', name: 'Ringkasan', icon: LockKeyhole },
   { id: 'canvas', name: 'Canvas', icon: GitBranch },
   { id: 'timeline', name: 'Kronologi', icon: CalendarDays },
+  { id: 'discussion', name: 'Diskusi', icon: MessageSquareText },
+  { id: 'map', name: 'Peta', icon: MapPin },
+  { id: 'exports', name: 'Ekspor', icon: Download },
   { id: 'members', name: 'Anggota', icon: Users },
   { id: 'history', name: 'Riwayat', icon: History },
 ] as const;
@@ -180,6 +186,9 @@ export function CaseWorkspace({ id }: { id: string }) {
           locked={busy || conflict} save={save} />}
         {tab === 'timeline' && <CaseTimeline snapshot={snapshot} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion}
           locked={busy || conflict} save={save} />}
+        {tab === 'discussion' && <Forum caseId={id} />}
+        {tab === 'map' && <PrivateMap id={id} events={snapshot.events} version={snapshot.version} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion} />}
+        {tab === 'exports' && <ExportsPanel detail={detail} initialVersion={snapshot.version} />}
         {tab === 'members' && <CaseMembers detail={detail} refresh={checkAccess} />}
         {tab === 'history' && <CaseHistory key={snapshot.currentVersion} path={path} select={async version => { await load(version); setTab('canvas'); }} />}
       </>}
