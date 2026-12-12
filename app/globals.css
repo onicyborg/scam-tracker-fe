@@ -135,7 +135,7 @@ html, body { overflow-x: clip; }
   overflow-wrap: anywhere;
 }
 
-.react-flow .case-graph-node:focus-visible {
+.react-flow .case-graph-node:focus {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }

@@ -57,8 +57,8 @@ function CanvasNode({ id, data: { item, attachmentUrl, onOpen }, isConnectable }
 }
 const nodeTypes = { case: CanvasNode };
 
-export function Diagram({ snapshot, editable, onMove, onConnect, onRemoveEdge, onOpenNode, attachmentPath }: {
-  snapshot: { nodes: GraphItem[]; edges: Pick<CaseEdge, 'id' | 'status' | 'from' | 'to' | 'fromSide' | 'toSide' | 'kind'>[] }; editable: boolean; onMove(id: string, position: Point): void; onConnect?(connection: Connection): void; onRemoveEdge?(id: string): void; onOpenNode?(id: string): void; attachmentPath?: string;
+export function Diagram({ snapshot, editable, onMove, onConnect, onRemoveEdge, onRemoveNode, onOpenNode, attachmentPath }: {
+  snapshot: { nodes: GraphItem[]; edges: Pick<CaseEdge, 'id' | 'status' | 'from' | 'to' | 'fromSide' | 'toSide' | 'kind'>[] }; editable: boolean; onMove(id: string, position: Point): void; onConnect?(connection: Connection): void; onRemoveEdge?(id: string): void; onRemoveNode?(id: string): void; onOpenNode?(id: string): void; attachmentPath?: string;
 }) {
   function graphNodes(previous: GraphNode[]) {
     const previousNodes = new Map(previous.map(node => [node.id, node]));
@@ -118,12 +118,21 @@ export function Diagram({ snapshot, editable, onMove, onConnect, onRemoveEdge, o
         setSelectedEdgeId(edge.id);
         if (event.currentTarget instanceof SVGElement) event.currentTarget.focus();
       }}
-      onKeyDown={event => {
-        if (!canRemoveEdge || event.key !== 'Delete' || event.repeat || !selectedEdgeId) return;
+      onKeyDownCapture={event => {
+        if (!editable || event.key !== 'Delete' || event.repeat || event.isComposing
+          || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const target = event.target;
-        if (!(target instanceof SVGElement) || target.closest('.react-flow__edge')?.getAttribute('data-id') !== selectedEdgeId) return;
-        event.preventDefault();
-        onRemoveEdge?.(selectedEdgeId);
+        if (!(target instanceof Element) || target.closest('a, input, textarea, select, [contenteditable="true"], [data-handleid]')) return;
+        const nodeId = target.closest<HTMLElement>('.case-graph-node')?.dataset.id;
+        if (nodeId && onRemoveNode) {
+          event.preventDefault();
+          event.stopPropagation();
+          onRemoveNode(nodeId);
+        } else if (canRemoveEdge && selectedEdgeId && target.closest('.react-flow__edge')?.getAttribute('data-id') === selectedEdgeId) {
+          event.preventDefault();
+          event.stopPropagation();
+          onRemoveEdge?.(selectedEdgeId);
+        }
       }}
       onNodesChange={changes => setNodes(current => applyNodeChanges(changes, current))} onNodeDragStop={(_event, node) => onMove(node.id, node.position)}
       zoomOnScroll={false} panOnScroll={false} colorMode="dark"
@@ -143,6 +152,14 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
   const [removed, setRemoved] = useState<{ id: string; type: 'node' | 'edge'; version: number }>();
   const deleting = useRef(false);
   const inspectedDialog = useRef<HTMLDivElement>(null);
+  const graphSection = useRef<HTMLElement>(null);
+
+  function focusCanvasNode(id: string) {
+    const node = graphSection.current?.querySelector<HTMLElement>('.case-graph-node[data-id="' + CSS.escape(id) + '"]');
+    if (!node) return false;
+    node.focus({ preventScroll: true });
+    return true;
+  }
   const inspected = snapshot.nodes.find(item => item.id === inspectedId);
   const hidden = removed?.version === snapshot.version ? removed : undefined;
   const visibleNodes = useMemo(() => hidden?.type === 'node'
@@ -246,7 +263,7 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
   }
 
   return <div className="grid min-w-0 gap-4">
-    <section aria-labelledby="case-graph-heading" className="min-w-0 space-y-3">
+    <section ref={graphSection} aria-labelledby="case-graph-heading" className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h2 className="text-lg font-semibold" id="case-graph-heading">Peta hubungan</h2>
           <p className="text-sm text-muted-foreground">{editable ? 'Seret titik untuk membuat relasi. Pilih node atau kabel, lalu tekan Delete untuk menghapus.' : 'Node dan relasi adalah proposal investigasi.'}</p></div>
@@ -258,8 +275,12 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
       <Diagram key={diagramReset} snapshot={{ nodes: visibleNodes, edges: visibleEdges }} editable={editable && !locked}
         attachmentPath={attachmentPath} onOpenNode={setInspectedId}
         onRemoveEdge={id => void remove('edge', id)}
+        onRemoveNode={id => void remove('node', id)}
         onConnect={connection => setSelection({ type: 'edge', connection })}
-        onMove={(id, point) => setPosition({ id, point })} />
+        onMove={(id, point) => {
+          setPosition({ id, point });
+          focusCanvasNode(id);
+        }} />
       {snapshot.nodes.length === 0 && <p className="text-sm text-muted-foreground">Belum ada node. Tambahkan entitas atau kejadian untuk mulai menyusun hubungan.</p>}
       {position && editable && <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
         <p className="mr-auto text-sm">Posisi baru untuk {snapshot.nodes.find(item => item.id === position.id)?.label ?? 'node'}.</p>
@@ -278,6 +299,8 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
             tabIndex={-1} onOpenAutoFocus={event => {
               event.preventDefault();
               inspectedDialog.current?.focus();
+            }} onCloseAutoFocus={event => {
+              if (focusCanvasNode(inspected.id)) event.preventDefault();
             }} ref={inspectedDialog}>
             <p className="text-xs font-medium text-primary">{nodeLabels[inspected.kind]}</p>
             <Dialog.Title className="break-words text-lg font-semibold">{inspected.label}</Dialog.Title>
