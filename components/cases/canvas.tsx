@@ -57,8 +57,8 @@ function CanvasNode({ id, data: { item, attachmentUrl, onOpen }, isConnectable }
 }
 const nodeTypes = { case: CanvasNode };
 
-export function Diagram({ snapshot, editable, onMove, onConnect, onRemoveEdge, onRemoveNode, onOpenNode, attachmentPath }: {
-  snapshot: { nodes: GraphItem[]; edges: Pick<CaseEdge, 'id' | 'status' | 'from' | 'to' | 'fromSide' | 'toSide' | 'kind'>[] }; editable: boolean; onMove(id: string, position: Point): void; onConnect?(connection: Connection): void; onRemoveEdge?(id: string): void; onRemoveNode?(id: string): void; onOpenNode?(id: string): void; attachmentPath?: string;
+export function Diagram({ snapshot, editable, onMove, onDragStart, onConnect, onRemoveEdge, onRemoveNode, onOpenNode, attachmentPath }: {
+  snapshot: { nodes: GraphItem[]; edges: Pick<CaseEdge, 'id' | 'status' | 'from' | 'to' | 'fromSide' | 'toSide' | 'kind'>[] }; editable: boolean; onMove(id: string, position: Point): Promise<boolean> | void; onDragStart?(): void; onConnect?(connection: Connection): void; onRemoveEdge?(id: string): void; onRemoveNode?(id: string): void; onOpenNode?(id: string): void; attachmentPath?: string;
 }) {
   function graphNodes(previous: GraphNode[]) {
     const previousNodes = new Map(previous.map(node => [node.id, node]));
@@ -66,7 +66,8 @@ export function Diagram({ snapshot, editable, onMove, onConnect, onRemoveEdge, o
       const prior = previousNodes.get(node.id);
       return {
         ...prior, id: node.id, type: 'case' as const, initialWidth: 210, initialHeight: 80,
-        position: prior?.data.item.position === node.position ? prior.position : { ...node.position },
+        position: prior && prior.data.item.position.x === node.position.x && prior.data.item.position.y === node.position.y
+          ? prior.position : { ...node.position },
         data: { item: node, onOpen: onOpenNode, attachmentUrl: attachmentPath && node.attachment
           ? attachmentPath.replace('{id}', node.attachment.id) : undefined },
         className: 'case-graph-node ' + node.status, ariaLabel: nodeLabels[node.kind] + ', ' + node.label + ', ' + statusLabels[node.status],
@@ -134,7 +135,16 @@ export function Diagram({ snapshot, editable, onMove, onConnect, onRemoveEdge, o
           onRemoveEdge?.(selectedEdgeId);
         }
       }}
-      onNodesChange={changes => setNodes(current => applyNodeChanges(changes, current))} onNodeDragStop={(_event, node) => onMove(node.id, node.position)}
+      onNodesChange={changes => setNodes(current => applyNodeChanges(changes, current))}
+      autoPanOnNodeFocus={false}
+      onNodeDragStart={onDragStart}
+      onNodeDragStop={(_event, node) => {
+        const original = snapshot.nodes.find(item => item.id === node.id)?.position;
+        void Promise.resolve(onMove(node.id, node.position)).then(saved => {
+          if (saved !== false || !original) return;
+          setNodes(current => current.map(item => item.id === node.id ? { ...item, position: original } : item));
+        });
+      }}
       zoomOnScroll={false} panOnScroll={false} colorMode="dark"
       ariaLabelConfig={{ 'controls.ariaLabel': 'Kontrol diagram' }}>
       <Controls showInteractive={false} />
@@ -143,8 +153,8 @@ export function Diagram({ snapshot, editable, onMove, onConnect, onRemoveEdge, o
   </div>;
 }
 
-export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMessage, clearSource, mayReview, saveError }: {
-  caseId: string; saveError?: string;
+export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMessage, clearSource, mayReview, saveError, onInteractionChange }: {
+  caseId: string; saveError?: string; onInteractionChange(active: boolean): void;
   mayReview: boolean; sourceMessage?: { id: string; body: string; photo?: boolean }; clearSource(): void;
   snapshot: Snapshot; editable: boolean; locked: boolean; save: SaveCase;
 }) {
@@ -180,8 +190,9 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
     setFormError('');
     setSaveFailed(false);
   }
-  const [position, setPosition] = useState<{ id: string; point: Point }>();
-  const [diagramReset, setDiagramReset] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const interacting = dragging || !!selection || !!inspectedId;
+  useEffect(() => { onInteractionChange(interacting); }, [interacting, onInteractionChange]);
   const node = selection?.type === 'node' ? snapshot.nodes.find(item => item.id === selection.id) : undefined;
   const edge = selection?.type === 'edge' ? snapshot.edges.find(item => item.id === selection.id) : undefined;
   const from = snapshot.nodes.find(item => item.id === (edge?.from ?? selection?.connection?.source));
@@ -195,14 +206,13 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
     setRemoved({ id, type, version: snapshot.version });
     setInspectedId(undefined);
     setSelection(undefined);
-    if (type === 'node' && position?.id === id) setPosition(undefined);
     try {
       const ok = await save('/canvas', 'PATCH', { operations: [{ type: type === 'node' ? 'deleteNode' : 'deleteEdge', id }] });
       if (!ok) setRemoved(undefined);
     } finally {
       deleting.current = false;
     }
-  }, [editable, locked, position?.id, save, snapshot.version]);
+  }, [editable, locked, save, snapshot.version]);
 
   const editingNodeId = node?.id;
   useEffect(() => {
@@ -274,23 +284,23 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
 
         </div>}
       </div>
-      <Diagram key={diagramReset} snapshot={{ nodes: visibleNodes, edges: visibleEdges }} editable={editable && !locked}
+      <Diagram snapshot={{ nodes: visibleNodes, edges: visibleEdges }} editable={editable && !locked}
         attachmentPath={attachmentPath} onOpenNode={setInspectedId}
         onRemoveEdge={id => void remove('edge', id)}
         onRemoveNode={id => void remove('node', id)}
         onConnect={connection => setSelection({ type: 'edge', connection })}
-        onMove={(id, point) => {
-          setPosition({ id, point });
+        onDragStart={() => setDragging(true)}
+        onMove={async (id, point) => {
           focusCanvasNode(id);
+          try {
+            const original = snapshot.nodes.find(item => item.id === id)?.position;
+            if (!original || (original.x === point.x && original.y === point.y)) return true;
+            return await saveOperation({ type: 'moveNode', id, position: point });
+          } finally {
+            setDragging(false);
+          }
         }} />
-      {snapshot.nodes.length === 0 && <p className="text-sm text-muted-foreground">Belum ada node. Tambahkan entitas atau kejadian untuk mulai menyusun hubungan.</p>}
-      {position && editable && <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
-        <p className="mr-auto text-sm">Posisi baru untuk {snapshot.nodes.find(item => item.id === position.id)?.label ?? 'node'}.</p>
-        <Button type="button" variant="ghost" onClick={() => { setPosition(undefined); setDiagramReset(value => value + 1); }}>Batal</Button>
-        <Button type="button" disabled={locked || !snapshot.nodes.some(item => item.id === position.id)} onClick={async () => {
-          if (await saveOperation({ type: 'moveNode', id: position.id, position: position.point })) setPosition(undefined);
-        }}>Simpan posisi</Button>
-      </div>}
+      {visibleNodes.length === 0 && <p className="text-sm text-muted-foreground">Belum ada node. Tambahkan entitas atau kejadian untuk mulai menyusun hubungan.</p>}
     </section>
     <aside className="min-w-0 space-y-3" aria-label="Daftar node dan relasi">
       {inspected && !editable && !selection && <Dialog.Root open onOpenChange={open => { if (!open) setInspectedId(undefined); }}>

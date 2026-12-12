@@ -10,6 +10,7 @@ import { io } from 'socket.io-client';
 import { Button } from '@/components/ui/button';
 import { ReportRequestError } from '@/components/reports/api';
 import { accessLost, caseError, displayDay, roleLabels, runCase, type CaseDetail, type HistoryItem, type Page, type Snapshot } from './api';
+import type { Point } from '@/contracts/cases-v1';
 import { CaseCanvas, type SaveCase } from './canvas';
 import { OfficialReport } from './document';
 import { PublicRoom } from './public-room';
@@ -45,6 +46,8 @@ export function CaseWorkspace({ id }: { id: string }) {
   const [lost, setLost] = useState(false);
   const [busy, setBusy] = useState(false);
   const [deletingCanvas, setDeletingCanvas] = useState(false);
+  const [canvasInteracting, setCanvasInteracting] = useState(false);
+  const [online, setOnline] = useState<{ id: string; alias: string }[] | null>(null);
   const [error, setError] = useState('');
   const request = useRef(0);
   const blocked = useRef(false);
@@ -112,6 +115,10 @@ export function CaseWorkspace({ id }: { id: string }) {
         else void checkAccess();
       });
     });
+    socket.on('case:presence', (event: { caseId: string; members: { id: string; alias: string }[] }) => {
+      if (event.caseId === id) setOnline(event.members);
+    });
+    socket.on('disconnect', () => setOnline(null));
     socket.on('case:version', (event: { caseId: string; version: number }) => {
       if (event.caseId === id) setLatest(current => Math.max(current, event.version));
     });
@@ -129,13 +136,24 @@ export function CaseWorkspace({ id }: { id: string }) {
     };
   }, [active, checkAccess, id, lost, revokeAccess]);
 
+  const displayedVersion = snapshot?.version;
+  const viewingCurrent = displayedVersion === snapshot?.currentVersion;
+  const canSync = tab === 'room' && viewingCurrent && !canvasInteracting && !busy && !deletingCanvas && !conflict && !lost;
+  useEffect(() => {
+    if (!canSync || !displayedVersion || latest <= displayedVersion) return;
+    const abort = new AbortController();
+    queueMicrotask(() => { if (!abort.signal.aborted) void load(undefined, abort.signal); });
+    return () => abort.abort();
+  }, [canSync, displayedVersion, latest, load]);
+
   const save: SaveCase = async (suffix, method, data, file) => {
     if (!snapshot || blocked.current || ownCommit.current || conflict) return false;
-    const operations = (data as { operations?: { type: string; id?: string }[] }).operations;
-    const deletion = suffix === '/canvas' && operations?.length === 1 ? operations[0] : undefined;
-    const removesNode = deletion?.type === 'deleteNode';
-    const removesEdge = deletion?.type === 'deleteEdge';
+    const operations = (data as { operations?: { type: string; id?: string; position?: Point }[] }).operations;
+    const operation = suffix === '/canvas' && operations?.length === 1 ? operations[0] : undefined;
+    const removesNode = operation?.type === 'deleteNode';
+    const removesEdge = operation?.type === 'deleteEdge';
     const isDeletion = removesNode || removesEdge;
+    const movedPosition = operation?.type === 'moveNode' ? operation.position : undefined;
 
     ownCommit.current = true;
     if (isDeletion) setDeletingCanvas(true);
@@ -145,15 +163,20 @@ export function CaseWorkspace({ id }: { id: string }) {
       const input = { ...data, expectedVersion: snapshot.version };
       const result = file ? await reportRequest<{ version: number }>('/cases' + path + suffix, {
         method, headers: { 'Content-Type': file.type, 'X-Node-Metadata': encodeURIComponent(JSON.stringify(input)) }, body: file,
-      }) : await runCase<{ version: number }>(path + suffix, method, input, !isDeletion);
+      }) : await runCase<{ version: number }>(path + suffix, method, input, !isDeletion && !movedPosition);
       if (isDeletion) {
-        const deletedId = deletion?.id;
+        const deletedId = operation?.id;
         setSnapshot(current => current?.version === snapshot.version ? {
           ...current, version: result.version, currentVersion: result.version,
           nodes: removesNode ? current.nodes.filter(node => node.id !== deletedId) : current.nodes,
           edges: current.edges.filter(edge => removesNode ? edge.from !== deletedId && edge.to !== deletedId : edge.id !== deletedId),
         } : current);
         sileo.success({ title: removesNode ? 'Node dihapus' : 'Relasi dihapus' });
+      } else if (movedPosition) {
+        setSnapshot(current => current?.version === snapshot.version ? {
+          ...current, version: result.version, currentVersion: result.version,
+          nodes: current.nodes.map(node => node.id === operation?.id ? { ...node, position: movedPosition } : node),
+        } : current);
       } else {
         await load();
       }
@@ -183,25 +206,36 @@ export function CaseWorkspace({ id }: { id: string }) {
             <LockKeyhole aria-hidden="true" className="size-4" /> {detail.published ? 'Publik' : 'Privat'} · {roleLabels[detail.role]}
           </p>
         </div>
-        {snapshot && <span className="rounded-md border bg-card px-2.5 py-1 text-sm tabular-nums">Versi {snapshot.version}</span>}
+        <div className="flex flex-wrap items-center gap-2">
+          {online && <details className="relative">
+            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md border bg-card px-2.5 py-1 text-sm">
+              <span className="size-2 rounded-full bg-primary" aria-hidden="true" />
+              {online.length} online
+            </summary>
+            <ul className="absolute right-0 z-20 mt-1 max-h-56 min-w-40 overflow-auto rounded-md border bg-card p-2 text-sm shadow-lg">
+              {online.map(member => <li className="break-words px-2 py-1" key={member.id}>{member.alias}</li>)}
+            </ul>
+          </details>}
+          {snapshot && <span className="rounded-md border bg-card px-2.5 py-1 text-sm tabular-nums">Versi {snapshot.version}</span>}
+        </div>
       </header>}
       {detail && <nav aria-label="Bagian kasus" className="flex flex-wrap gap-1 border-b pb-2">
         {tabs.map(({ id, name, icon: Icon }) => <Button key={id} type="button" size="sm"
           variant={tab === id ? 'secondary' : 'ghost'} aria-current={tab === id ? 'page' : undefined}
-          onClick={() => setTab(id)}><Icon aria-hidden="true" />{name}</Button>)}
+          onClick={() => { setTab(id); setCanvasInteracting(false); }}><Icon aria-hidden="true" />{name}</Button>)}
       </nav>}
       {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-card p-3 text-sm text-destructive">
         <span>{error} {error === 'Masuk untuk membuka kasus.' && <Link className="underline" href="/masuk">Masuk</Link>}</span>
         {conflict && <Button variant="outline" disabled={busy} onClick={() => void load()}>Tinjau versi terbaru</Button>}
         {!detail && error !== 'Masuk untuk membuka kasus.' && <Button variant="outline" onClick={() => void load()}>Coba lagi</Button>}
       </div>}
-      {snapshot && latest > snapshot.version && !conflict && !deletingCanvas && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-secondary/50 p-3">
+      {snapshot && latest > snapshot.version && !conflict && !deletingCanvas && !busy && !canvasInteracting && !canSync && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-secondary/50 p-3">
         <p role="status" className="text-sm">Versi {latest} tersedia. Kamu sedang melihat versi {snapshot.version}.</p>
         <Button variant="outline" size="sm" disabled={busy} onClick={() => void load()}>Muat versi terbaru</Button>
       </div>}
       {detail && snapshot && <>
         {tab === 'overview' && <CaseOverview detail={detail} snapshot={snapshot} />}
-        {tab === 'room' && <RoomPanels storageKey={'discussion-width:'+id} canvas={<CaseCanvas caseId={id} saveError={error} mayReview={detail.role === 'owner' || detail.role === 'moderator'} sourceMessage={sourceMessage} clearSource={() => setSourceMessage(undefined)} snapshot={snapshot} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion}
+        {tab === 'room' && <RoomPanels storageKey={'discussion-width:'+id} canvas={<CaseCanvas caseId={id} onInteractionChange={setCanvasInteracting} saveError={error} mayReview={detail.role === 'owner' || detail.role === 'moderator'} sourceMessage={sourceMessage} clearSource={() => setSourceMessage(undefined)} snapshot={snapshot} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion}
           locked={busy || conflict} save={save} />} chat={detail.threadId ? <ForumThread id={detail.threadId} embedded canModerate={detail.role === 'owner' || detail.role === 'moderator'} onFinding={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion ? setSourceMessage : undefined} /> : <Forum caseId={id} />} />}
         {tab === 'timeline' && <CaseTimeline snapshot={snapshot} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion}
           locked={busy || conflict} save={save} />}
