@@ -14,7 +14,11 @@ export function RoomPanels({canvas, chat, storageKey}: {canvas: ReactNode; chat:
   useEffect(() => {
     if (!container.current) return;
     try { preferred.current = Math.max(320,Math.min(560,Number(localStorage.getItem(storageKey)) || 400)); } catch {}
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    const observer = new ResizeObserver(([entry]) => {
+      const available = entry.contentRect.width;
+      setWidth(available);
+      if (available >= 960 && !panel.current?.isCollapsed()) panel.current?.resize(preferred.current * 100 / available);
+    });
     observer.observe(container.current);
     return () => observer.disconnect();
   }, [storageKey]);
@@ -34,7 +38,7 @@ export function RoomPanels({canvas, chat, storageKey}: {canvas: ReactNode; chat:
       <PanelResizeHandle disabled={compact} className="room-handle mx-1 w-1 rounded bg-border hover:bg-primary focus-visible:bg-primary" onDragging={dragging => {
         if (!dragging && width && !panel.current?.isCollapsed()) preset(Math.round((panel.current?.getSize() ?? 35)*width/100));
       }}/>
-      <Panel ref={panel} className="discussion-pane" defaultSize={percent(preferred.current)} minSize={percent(320)} maxSize={percent(560)} collapsible collapsedSize={percent(52)} onCollapse={() => setFolded(true)} onExpand={() => setFolded(false)}>
+      <Panel ref={panel} className="discussion-pane" defaultSize={percent(400)} minSize={percent(320)} maxSize={percent(560)} collapsible collapsedSize={percent(52)} onCollapse={() => setFolded(true)} onExpand={() => setFolded(false)}>
         {folded && !compact && <button className="p-3 text-sm text-primary [writing-mode:vertical-rl]" onClick={() => preset(preferred.current)}>Buka diskusi</button>}
         <div hidden={folded && !compact} className="max-h-[82dvh] overflow-auto rounded-lg border bg-card p-4">{chat}</div>
       </Panel>
