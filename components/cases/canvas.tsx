@@ -24,7 +24,7 @@ const sides = {
   left: { position: Position.Left, label: 'kiri' },
 } satisfies Record<NodeSide, { position: Position; label: string }>;
 
-type GraphItem = Pick<CaseNode, 'id' | 'status' | 'position' | 'kind' | 'label' | 'detail' | 'attachment'> & Partial<Pick<CaseNode, 'sources'>>;
+type GraphItem = Pick<CaseNode, 'id' | 'status' | 'position' | 'kind' | 'label' | 'detail' | 'attachment'> & Partial<Pick<CaseNode, 'sources'>> & { isRoot?: boolean };
 type GraphNode = Node<{ item: GraphItem; attachmentUrl?: string; onOpen?: (id: string) => void }, 'case'>;
 
 function activateHandle(event: KeyboardEvent<HTMLDivElement>) {
@@ -42,7 +42,7 @@ function CanvasNode({ id, data: { item, attachmentUrl, onOpen }, isConnectable }
     ? item.sources?.findLast(source => source.kind === 'evidence' || source.kind === 'message')
     : undefined;
   return <>
-    <span className="flex items-center gap-1.5 text-xs font-medium text-primary"><Icon aria-hidden="true" className="size-4" />{nodeLabels[item.kind]}</span>
+    <span className="flex items-center gap-1.5 text-xs font-medium text-primary"><Icon aria-hidden="true" className="size-4" />{item.isRoot ? 'Node pusat' : nodeLabels[item.kind]}</span>
     {onOpen ? <button type="button" className="nodrag block w-full break-words text-left text-sm font-semibold leading-snug hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       onClick={() => onOpen(item.id)} onKeyDown={event => {
         if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
@@ -180,7 +180,7 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
     + (snapshot.version === snapshot.currentVersion ? '' : '?version=' + snapshot.version);
   const [draft, setSelection] = useState<Selection>();
   const selection: Selection | undefined = sourceMessage ? { type: 'node' }
-    : draft ?? (editable && inspectedId ? { type: 'node', id: inspectedId } : undefined);
+    : draft ?? (editable && inspected && !inspected.isRoot ? { type: 'node', id: inspected.id } : undefined);
   const [formError, setFormError] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
   function closeEditor() {
@@ -197,11 +197,12 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
   const edge = selection?.type === 'edge' ? snapshot.edges.find(item => item.id === selection.id) : undefined;
   const from = snapshot.nodes.find(item => item.id === (edge?.from ?? selection?.connection?.source));
   const to = snapshot.nodes.find(item => item.id === (edge?.to ?? selection?.connection?.target));
-  const deletedSelection = selection?.type === 'edge' ? !from || !to : !!selection?.id && !node;
+  const deletedSelection = selection?.type === 'edge' ? !from || !to : !!selection?.id && (!node || !!node.isRoot);
   const saveOperation = (operation: object) => save('/canvas', 'PATCH', { operations: [operation] });
 
   const remove = useCallback(async (type: 'node' | 'edge', id: string) => {
     if (!editable || locked || deleting.current) return;
+    if (type === 'node' && snapshot.nodes.some(node => node.id === id && node.isRoot)) return;
     deleting.current = true;
     setRemoved({ id, type, version: snapshot.version });
     setInspectedId(undefined);
@@ -212,7 +213,7 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
     } finally {
       deleting.current = false;
     }
-  }, [editable, locked, save, snapshot.version]);
+  }, [editable, locked, save, snapshot.nodes, snapshot.version]);
 
   const editingNodeId = node?.id;
   useEffect(() => {
@@ -303,7 +304,7 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
       {visibleNodes.length === 0 && <p className="text-sm text-muted-foreground">Belum ada node. Tambahkan entitas atau kejadian untuk mulai menyusun hubungan.</p>}
     </section>
     <aside className="min-w-0 space-y-3" aria-label="Daftar node dan relasi">
-      {inspected && !editable && !selection && <Dialog.Root open onOpenChange={open => { if (!open) setInspectedId(undefined); }}>
+      {inspected && (!editable || inspected.isRoot) && !selection && <Dialog.Root open onOpenChange={open => { if (!open) setInspectedId(undefined); }}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
           <Dialog.Content aria-describedby={undefined}
@@ -314,12 +315,13 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
             }} onCloseAutoFocus={event => {
               if (focusCanvasNode(inspected.id)) event.preventDefault();
             }} ref={inspectedDialog}>
-            <p className="text-xs font-medium text-primary">{nodeLabels[inspected.kind]}</p>
+            <p className="text-xs font-medium text-primary">{inspected.isRoot ? 'Node pusat' : nodeLabels[inspected.kind]}</p>
             <Dialog.Title className="break-words text-lg font-semibold">{inspected.label}</Dialog.Title>
             <NodePreview detail={inspected.detail} attachment={inspected.attachment}
               attachmentUrl={inspected.attachment && attachmentPath.replace('{id}', inspected.attachment.id)}
               imageSource={inspected.kind === 'EVIDENCE' ? inspected.sources.findLast(source => source.kind === 'evidence' || source.kind === 'message') : undefined}
               full />
+            {inspected.isRoot && <p className="mt-2 text-sm text-muted-foreground">Isi node pusat mengikuti laporan awal.</p>}
             <div className="mt-4 flex justify-end">
               <Dialog.Close asChild><Button type="button" variant="outline" size="sm">Tutup</Button></Dialog.Close>
             </div>
@@ -375,7 +377,7 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
                 <Button size="sm" variant="secondary" disabled={locked || item.status === 'approved'} onClick={() => void saveOperation({ type: 'review', target: 'node', id: item.id, status: 'approved' })}>Setujui</Button>
                 <Button size="sm" variant="ghost" disabled={locked || item.status === 'clarification'} onClick={() => void saveOperation({ type: 'review', target: 'node', id: item.id, status: 'clarification' })}>Minta klarifikasi</Button>
               </div>}
-            {editable && <div className="flex flex-wrap gap-1">
+            {editable && !item.isRoot && <div className="flex flex-wrap gap-1">
               <Button size="sm" variant="ghost" onClick={() => setSelection({ type: 'node', id: item.id })} aria-label={'Ubah node ' + item.label}>Ubah</Button>
             </div>}
           </li>)}

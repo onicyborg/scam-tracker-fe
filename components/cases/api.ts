@@ -3,7 +3,7 @@ import { ReportRequestError, reportError, reportRequest, writeReport } from '@/c
 
 type WithAcl<T> = T & { restrictedSources: number };
 export type Snapshot = {
-  version: number; currentVersion: number; nodes: WithAcl<CaseNode>[]; edges: WithAcl<CaseEdge>[]; events: WithAcl<CaseEvent>[];
+  version: number; currentVersion: number; nodes: (WithAcl<CaseNode> & { isRoot?: boolean })[]; edges: WithAcl<CaseEdge>[]; events: WithAcl<CaseEvent>[];
 };
 export type Member = { id: string; alias: string; role: CaseRole; accepted: boolean; isCreator: boolean };
 export type CaseDetail = { published?: boolean; requests?: {id: string; alias: string}[]; threadId?: string | null; id: string; title: string; description: string; role: CaseRole; version: number; members: Member[] };
@@ -39,6 +39,7 @@ export function caseError(error: unknown) {
     CASE_ATTACHMENT_UNAVAILABLE: 'Penyimpanan lampiran belum tersedia.',
     CASE_ATTACHMENT_SCAN_UNAVAILABLE: 'Pemindaian PDF sedang tidak tersedia. Coba lagi nanti.',
     CASE_QRIS_INVALID: 'Gambar harus memuat satu kode QRIS yang valid dan bisa dibaca.',
+    CASE_ROOT_NODE_LOCKED: 'Isi node pusat mengikuti laporan awal dan dikunci.',
     CASE_ITEM_NOT_FOUND: 'Item sudah tidak ada dalam versi terkini.',
     CASE_EDGE_INVALID: 'Pilih dua node yang berbeda.',
     CASE_INVITEE_NOT_FOUND: 'Alias terverifikasi tidak ditemukan atau undangan sudah dicabut.',
