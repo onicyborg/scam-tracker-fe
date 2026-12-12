@@ -52,7 +52,7 @@ export function AccountForm({ mode, token }: { mode: keyof typeof forms; token?:
         return;
       }
       if (mode === 'register') router.push('/verifikasi-email?status=sent');
-      if (mode === 'login') window.location.replace(result.twoFactorRedirect ? '/masuk/mfa' : '/akun/keamanan');
+      if (mode === 'login') window.location.replace(result.twoFactorRedirect ? '/masuk/mfa' : '/dashboard');
       if (mode === 'request') setNotice('Jika email terdaftar, tautan reset akan dikirim.');
       if (mode === 'reset') router.push('/masuk?status=reset');
     } catch {

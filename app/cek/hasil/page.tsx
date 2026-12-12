@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { WorkspaceShell } from '@/components/workspace-shell';
-import { hasActiveSession } from '@/lib/account-session';
+import { sessionProfile } from '@/lib/account-session';
 import Link from 'next/link';
 import { BrandLink } from '@/components/brand-link';
 import { CheckerResultView } from './result';
@@ -13,7 +13,8 @@ export const metadata: Metadata = {
 
 export default async function ResultPage() {
   const form = <section className="mx-auto w-full max-w-xl space-y-4 rounded-xl border bg-card p-5 sm:p-7"><CheckerResultView /></section>;
-  if (await hasActiveSession()) return <WorkspaceShell>{form}</WorkspaceShell>;
+  const profile = await sessionProfile();
+  if (profile) return <WorkspaceShell staffRole={profile.staffRole}>{form}</WorkspaceShell>;
   return (
     <main className="mx-auto grid w-full max-w-xl gap-6 p-5 sm:p-10">
       <header className="flex items-center justify-between gap-2">

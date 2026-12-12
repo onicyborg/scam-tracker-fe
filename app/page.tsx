@@ -141,7 +141,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ j
           <nav aria-label="Tautan bagian bawah">
             <a href="#fitur">Rencana fitur</a>
             <a href="#panduan">Panduan transaksi</a>
-            <Link href="/forum">Forum komunitas</Link>
+            <Link href="/kasus">Jelajahi kasus</Link>
             <Link href="/peta">Peta kejadian</Link>
             <Link href="/akun/keamanan">Keamanan akun</Link>
           </nav>

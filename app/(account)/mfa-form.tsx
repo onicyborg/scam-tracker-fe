@@ -33,7 +33,7 @@ export function MfaForm({ enrollment = false, enabled = false }: { enrollment?: 
         setActive(true);
         setSetup(null);
       } else {
-        window.location.replace('/akun/keamanan');
+        window.location.replace('/dashboard');
       }
     } catch {
       setError('Verifikasi belum berhasil. Periksa isianmu atau masuk kembali.');

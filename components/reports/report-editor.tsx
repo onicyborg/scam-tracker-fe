@@ -225,6 +225,7 @@ export function ReportEditor({ id }: { id?: string }) {
         {report && <Badge variant={report.state === 'DRAFT' ? 'outline' : 'secondary'} className="mt-1">{reportLabels[report.state]}</Badge>}
       </div>
       {error && <Alert variant="destructive" className="mb-4"><CircleAlert aria-hidden="true" /><AlertDescription>{error}</AlertDescription></Alert>}
+      {report?.caseId && <Button asChild className="mb-4"><Link href={'/kasus/' + report.caseId}>Buka ruang kasus</Link></Button>}
       {notice && <Alert role="status" className="mb-4"><CheckCircle2 className="text-primary" aria-hidden="true" /><AlertDescription>{notice}</AlertDescription></Alert>}
       {loadError ? <Alert variant="destructive">
         <CircleAlert aria-hidden="true" />

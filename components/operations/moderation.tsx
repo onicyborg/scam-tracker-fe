@@ -113,7 +113,7 @@ export function EvidenceReview({ proof, refresh }: { proof: NonNullable<StaffRep
 
 export function ReviewDetails({ id }: { id: string }) {
   const path = '/admin/reports/' + id;
-  const { data, error, refresh } = useOperation<StaffReport & { publicPreview: string }>(path);
+  const { data, error, refresh } = useOperation<StaffReport & { caseId?: string; publicPreview: string; discussion?: {id:string; alias:string; body:string}[] }>(path);
   const [choice, setChoice] = useState<ReviewDecision>('REQUEST_EVIDENCE');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
@@ -156,12 +156,33 @@ export function ReviewDetails({ id }: { id: string }) {
   return <div className="grid gap-4">
     <h1 className="text-3xl font-semibold tracking-tight">Tinjau laporan</h1>
     <OperationState loading={!data && !error} error={error} />
+    {data?.caseId && <details className="rounded-xl border bg-card p-4">
+      <summary className="cursor-pointer font-medium">Usulkan penggabungan kasus</summary>
+      <p className="mt-2 text-sm">ID kasus ini · {data.caseId}</p>
+      <form className="mt-3 grid gap-3" onSubmit={async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const fields = new FormData(form);
+        setPending(true);
+        try {
+          await reportRequest('/admin/case-merges',writeReport('POST',{first:data.caseId,second:fields.get('second'),reason:fields.get('reason')}));
+          form.reset(); setMessage('Usulan tersedia di menu Anggota untuk kedua pemilik kasus.');
+        } catch (cause) { setMessage(operationError(cause)); }
+        finally { setPending(false); }
+      }}>
+        <OperationField id="merge-case" label="ID kasus kedua"><Input name="second" id="merge-case" required/></OperationField>
+        <OperationField id="merge-reason" label="Alasan keterkaitan"><Textarea name="reason" id="merge-reason" maxLength={1000} required/></OperationField>
+        <Button type="submit" disabled={pending}>Ajukan ke kedua pemilik</Button>
+      </form>
+    </details>}
     {data && <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <Card size="sm"><CardHeader><h2 className="text-base font-semibold">Kronologi dan bukti</h2>
         <span><Badge variant="secondary">{reportLabels[data.state]}</Badge></span></CardHeader>
         <CardContent>
           <p className="wrap-break-word whitespace-pre-wrap">{data.fields.chronology}</p>
           {data.fields.target && <p className="text-sm text-muted-foreground">{data.fields.target.type} · {data.fields.target.masked}</p>}
+          {!!data.discussion?.length && <details className="my-3 rounded-lg border p-3"><summary className="cursor-pointer font-medium">Diskusi pendukung ({data.discussion.length} pesan terakhir)</summary>
+            <ul className="divide-y">{data.discussion.map(post=><li key={post.id} className="py-2"><b>{post.alias}</b><p className="whitespace-pre-wrap break-words">{post.body}</p></li>)}</ul></details>}
           {data.proofs?.map(proof => <EvidenceReview key={proof.id} proof={proof} refresh={refresh} />)}
         </CardContent>
       </Card>

@@ -1,2 +1,2 @@
-import { Forum } from '@/components/phase07/forum';
-export default function ForumPage() { return <Forum />; }
+import { redirect } from 'next/navigation';
+export default function ForumPage() { redirect('/kasus'); }

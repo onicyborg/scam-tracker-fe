@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { CaseMerges } from './merges';
 import { caseRoles } from '@/contracts/cases-v1';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,6 +14,7 @@ export function CaseMembers({ detail, refresh }: { detail: CaseDetail; refresh()
   const [editing, setEditing] = useState<Member>();
   const [feedback, setFeedback] = useState<{ error?: boolean; message: string }>();
   const owner = detail.role === 'owner';
+  const canInvite = owner || (detail.role === 'moderator' && detail.published);
   const path = '/' + detail.id + '/members';
 
   async function update(action: () => Promise<unknown>, done: string) {
@@ -43,20 +45,27 @@ export function CaseMembers({ detail, refresh }: { detail: CaseDetail; refresh()
     {feedback && <p role={feedback.error ? 'alert' : 'status'} className={feedback.error ? 'text-sm text-destructive' : 'text-sm text-primary'}>
       {feedback.message}
     </p>}
-    {owner && <form key={editing?.id ?? 'invite'} onSubmit={invite} className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4">
+    <CaseMerges detail={detail}/>
+    {canInvite && <form key={editing?.id ?? 'invite'} onSubmit={invite} className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4">
       <div className="min-w-40 flex-1 space-y-1.5">
         <Label htmlFor="member-alias">Alias anggota</Label>
         <Input id="member-alias" name="alias" required maxLength={40} defaultValue={editing?.alias} readOnly={!!editing} />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="member-role">Peran anggota</Label>
-        <NativeSelect id="member-role" name="role" defaultValue={editing?.role ?? 'viewer'}>
-          {caseRoles.map(role => <NativeSelectOption value={role} key={role}>{roleLabels[role]}</NativeSelectOption>)}
+        <NativeSelect id="member-role" name="role" defaultValue={editing?.role ?? 'editor'}>
+          {caseRoles.filter(role => role !== 'owner' && (owner || role === 'editor') && (role !== 'moderator' || editing?.accepted)).map(role => <NativeSelectOption value={role} key={role}>{roleLabels[role]}</NativeSelectOption>)}
         </NativeSelect>
       </div>
       <Button disabled={busy} type="submit">{editing ? 'Simpan peran' : 'Undang anggota'}</Button>
       {editing && <Button type="button" variant="ghost" onClick={() => setEditing(undefined)}>Batal</Button>}
     </form>}
+    {!!detail.requests?.length && <section className="space-y-2"><h3 className="font-semibold">Permintaan bergabung</h3>
+      {detail.requests.map(request => <div key={request.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
+        <strong className="mr-auto">{request.alias}</strong>
+        {[true, false].map(approve => <Button key={String(approve)} disabled={busy} variant={approve ? 'default' : 'outline'}
+          onClick={() => update(() => runCase('/' + detail.id + '/requests/' + request.id, 'POST', { approve }), 'Keputusan tersimpan.')}>{approve ? 'Setujui' : 'Tolak'}</Button>)}
+      </div>)}</section>}
     <ul className="divide-y rounded-xl border bg-card">
       {detail.members.map(member => <li key={member.id} className="flex flex-wrap items-center justify-between gap-2 p-4">
         <div><p className="break-all font-medium">{member.alias}</p>

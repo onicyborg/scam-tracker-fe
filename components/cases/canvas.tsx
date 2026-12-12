@@ -12,19 +12,20 @@ import { nodeKinds, relationKinds, type Point } from '@/contracts/cases-v1';
 import { nodeLabels, relationLabels, type Snapshot } from './api';
 import { SourceField, SourceList, sourceFrom } from './source-fields';
 
+const statusLabels = { proposal: 'Usulan', approved: 'Disetujui', clarification: 'Perlu klarifikasi' };
 export type SaveCase = (path: string, method: string, input: object) => Promise<boolean>;
 type Selection = { type: 'node' | 'edge'; id?: string };
 
-function Diagram({ snapshot, editable, onMove }: {
-  snapshot: Snapshot; editable: boolean; onMove(id: string, position: Point): void;
+export function Diagram({ snapshot, editable, onMove }: {
+  snapshot: { nodes: Pick<Snapshot['nodes'][number], 'id' | 'status' | 'position' | 'kind' | 'label'>[]; edges: Pick<Snapshot['edges'][number], 'id' | 'status' | 'from' | 'to' | 'kind'>[] }; editable: boolean; onMove(id: string, position: Point): void;
 }) {
   const [nodes, , onNodesChange] = useNodesState<Node>(snapshot.nodes.map(node => ({
-    id: node.id, position: { ...node.position }, data: { label: node.label },
-    className: 'case-graph-node', ariaLabel: nodeLabels[node.kind] + ', ' + node.label + ', Proposal',
+    id: node.id, position: { ...node.position }, data: { label: <><strong>{node.label}</strong><small className="block">{statusLabels[node.status]}</small></> },
+    className: 'case-graph-node', ariaLabel: nodeLabels[node.kind] + ', ' + node.label + ', ' + statusLabels[node.status],
   })));
   const edges: Edge[] = snapshot.edges.map(edge => ({
     id: edge.id, source: edge.from, target: edge.to, label: relationLabels[edge.kind],
-    ariaLabel: relationLabels[edge.kind] + ', Proposal', selectable: false,
+    ariaLabel: relationLabels[edge.kind] + ', ' + statusLabels[edge.status], selectable: false,
   }));
 
   return <div className="h-80 rounded-xl border bg-muted/40 sm:h-[29rem]" aria-label="Diagram proposal kasus">
@@ -39,7 +40,8 @@ function Diagram({ snapshot, editable, onMove }: {
   </div>;
 }
 
-export function CaseCanvas({ snapshot, editable, locked, save }: {
+export function CaseCanvas({ snapshot, editable, locked, save, sourceMessage, clearSource, mayReview }: {
+  mayReview: boolean; sourceMessage?: { id: string; body: string }; clearSource(): void;
   snapshot: Snapshot; editable: boolean; locked: boolean; save: SaveCase;
 }) {
   const [selection, setSelection] = useState<Selection>();
@@ -70,7 +72,7 @@ export function CaseCanvas({ snapshot, editable, locked, save }: {
     if (await save('/canvas', 'PATCH', { operations })) setSelection(undefined);
   }
 
-  return <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
+  return <div className="grid min-w-0 gap-4">
     <section aria-labelledby="case-graph-heading" className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h2 className="text-lg font-semibold" id="case-graph-heading">Peta hubungan</h2>
@@ -81,6 +83,19 @@ export function CaseCanvas({ snapshot, editable, locked, save }: {
             onClick={() => setSelection({ type: 'edge' })}><Plus aria-hidden="true" /> Relasi</Button>
         </div>}
       </div>
+      {sourceMessage && editable && <form key={sourceMessage.id} className="grid gap-2 rounded-lg border border-primary bg-card p-3" onSubmit={async event => {
+        event.preventDefault();
+        const fields = new FormData(event.currentTarget);
+        if (await saveOperation({ type: 'addNode', value: { kind: fields.get('kind'), label: fields.get('label'),
+          position: { x: (snapshot.nodes.length % 3) * 195, y: Math.floor(snapshot.nodes.length / 3) * 100 },
+          sources: [{ kind: 'message', id: sourceMessage.id }] } })) clearSource();
+      }}>
+        <Label htmlFor="finding-label">Temuan dari percakapan</Label>
+        <Input id="finding-label" name="label" autoFocus required maxLength={120} defaultValue={sourceMessage.body.slice(0,120)} />
+        <Label htmlFor="finding-kind">Jenis informasi</Label>
+        <NativeSelect id="finding-kind" name="kind" defaultValue="OTHER">{nodeKinds.map(kind => <NativeSelectOption key={kind} value={kind}>{nodeLabels[kind]}</NativeSelectOption>)}</NativeSelect>
+        <div className="flex gap-2"><Button disabled={locked} type="submit">Tambahkan ke canvas</Button><Button variant="ghost" type="button" onClick={clearSource}>Batal</Button></div>
+      </form>}
       <Diagram key={snapshot.version + ':' + diagramReset} snapshot={snapshot} editable={editable && !locked}
         onMove={(id, point) => setPosition({ id, point })} />
       {snapshot.nodes.length === 0 && <p className="text-sm text-muted-foreground">Belum ada node. Tambahkan entitas atau kejadian untuk mulai menyusun hubungan.</p>}
@@ -131,8 +146,12 @@ export function CaseCanvas({ snapshot, editable, locked, save }: {
         <ul className="divide-y">
           {snapshot.nodes.map(item => <li key={item.id} className="space-y-1 px-4 py-3">
             <p className="break-words text-sm font-medium">{item.label}</p>
-            <p className="text-xs text-muted-foreground">{nodeLabels[item.kind]} · Proposal</p>
+            <p className="text-xs text-muted-foreground">{nodeLabels[item.kind]} · {statusLabels[item.status]}</p>
             <SourceList {...item} />
+              {editable && mayReview && <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" disabled={locked || item.status === 'approved'} onClick={() => void saveOperation({ type: 'review', target: 'node', id: item.id, status: 'approved' })}>Setujui</Button>
+                <Button size="sm" variant="ghost" disabled={locked || item.status === 'clarification'} onClick={() => void saveOperation({ type: 'review', target: 'node', id: item.id, status: 'clarification' })}>Minta klarifikasi</Button>
+              </div>}
             {editable && <div className="flex flex-wrap gap-1">
               <Button size="sm" variant="ghost" onClick={() => setSelection({ type: 'node', id: item.id })} aria-label={'Ubah node ' + item.label}>Ubah</Button>
               <Button size="sm" variant="ghost" disabled={locked} aria-label={'Hapus node ' + item.label} onClick={() => {
@@ -153,9 +172,13 @@ export function CaseCanvas({ snapshot, editable, locked, save }: {
             const to = snapshot.nodes.find(node => node.id === item.to);
             return <li key={item.id} className="space-y-1 px-4 py-3">
               <p className="break-words text-sm font-medium">{from?.label} → {to?.label}</p>
-              <p className="text-xs text-muted-foreground">{relationLabels[item.kind]} · Proposal</p>
+              <p className="text-xs text-muted-foreground">{relationLabels[item.kind]} · {statusLabels[item.status]}</p>
               <p className="break-words text-sm">{item.rationale}</p>
               <SourceList {...item} />
+              {editable && mayReview && <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" disabled={locked || item.status === 'approved'} onClick={() => void saveOperation({ type: 'review', target: 'edge', id: item.id, status: 'approved' })}>Setujui</Button>
+                <Button size="sm" variant="ghost" disabled={locked || item.status === 'clarification'} onClick={() => void saveOperation({ type: 'review', target: 'edge', id: item.id, status: 'clarification' })}>Minta klarifikasi</Button>
+              </div>}
               {editable && <div className="flex flex-wrap gap-1">
                 <Button size="sm" variant="ghost" onClick={() => setSelection({ type: 'edge', id: item.id })}>Ubah relasi</Button>
                 <Button size="sm" variant="ghost" disabled={locked} onClick={() => {

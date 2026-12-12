@@ -1,4 +1,4 @@
-import { hasActiveSession } from '@/lib/account-session';
+import { sessionProfile } from '@/lib/account-session';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import Link from 'next/link';
 import { Files, FolderOpen, ShieldCheck } from 'lucide-react';
@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import './reports.css';
 
 export default async function ReportLayout({ children }: { children: React.ReactNode }) {
-  if (await hasActiveSession()) return <WorkspaceShell>{children}</WorkspaceShell>;
+  const profile = await sessionProfile();
+  if (profile) return <WorkspaceShell staffRole={profile.staffRole}>{children}</WorkspaceShell>;
   return (
     <div className="reports-shell min-h-svh">
       <header className="border-b border-border bg-card">
@@ -22,7 +23,7 @@ export default async function ReportLayout({ children }: { children: React.React
             </Button>
             <Button asChild variant="ghost" className="h-11 md:h-9"><Link href="/kasus"><FolderOpen aria-hidden="true" />Kasus</Link></Button>
             <Button asChild variant="ghost" className="h-11 md:h-9"><Link href="/notifikasi">Notifikasi</Link></Button>
-            <Button asChild variant="ghost" className="h-11 md:h-9"><Link href="/forum">Forum</Link></Button>
+            
             <Button asChild variant="ghost" className="h-11 md:h-9"><Link href="/peta">Peta</Link></Button>
           </nav>
         </div>

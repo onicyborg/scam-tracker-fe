@@ -15,6 +15,7 @@ export function phaseError(error: unknown) {
     MFA_REQUIRED: 'Aktifkan autentikasi dua faktor untuk menggunakan fitur ini.',
     MODERATOR_REQUIRED: 'Fitur ini memerlukan peran moderator.',
     INVALID_REQUEST: 'Periksa kembali isian formulir.',
+    FORUM_PHOTO_INVALID: 'Gunakan gambar JPEG, PNG, atau WebP yang bisa dibuka.',
     FORUM_NOT_FOUND: 'Diskusi tidak tersedia atau aksesmu telah dicabut.',
     FORUM_MARKUP_REJECTED: 'Gunakan teks biasa. Kode HTML dan tautan skrip ditolak.',
     FORUM_TITLE_REQUIRED: 'Isi judul diskusi.',

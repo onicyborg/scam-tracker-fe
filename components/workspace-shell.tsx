@@ -18,11 +18,11 @@ const destinations = [
   { href: '/akun/keamanan', label: 'Keamanan akun', icon: ShieldCheck },
 ];
 
-export function WorkspaceShell({ children }: { children: ReactNode }) {
+export function WorkspaceShell({ children, staffRole }: { children: ReactNode; staffRole?: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const nav = <nav aria-label="Navigasi utama" className="grid gap-1 p-3">
-    {destinations.map(({ href, label, icon: Icon }) => {
+    {(staffRole === 'MODERATOR' || staffRole === 'SUPER_ADMIN' ? [...destinations, {href: '/admin', label: 'Moderasi platform', icon: ShieldCheck}] : destinations).map(({ href, label, icon: Icon }) => {
       const active = pathname === href || pathname.startsWith(href + '/');
       return <Link key={href} href={href} aria-current={active ? 'page' : undefined}
         onClick={() => setOpen(false)}

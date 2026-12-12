@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowUpRight, Flag, MessageSquareText, Plus, Quote } from 'lucide-react';
@@ -12,7 +13,7 @@ import { displayDay, type Page } from '@/components/cases/api';
 import { FormMessage, PageHeading, phaseError, phaseRequest, phaseWrite, usePhaseData } from './api';
 
 export type ForumPost = {
-  id: string; threadId: string | null; version: number; title: string; body: string; alias: string;
+  id: string; photo?: boolean; threadId: string | null; version: number; title: string; body: string; alias: string;
   createdAt: string; state: 'VISIBLE' | 'PENDING' | 'REJECTED'; mine: boolean; publishedVersion?: number | null;
   hidden?: boolean; quote?: { id: string; body: string };
 };
@@ -154,8 +155,8 @@ function PostCard({ post, onQuote, onEdit, onFlag }: {
   </article>;
 }
 
-export function ForumThread({ id, back }: { id: string; back?(): void }) {
-  const data = usePhaseData<{ post: ForumPost } & Page<ForumPost>>('/threads/' + id);
+export function ForumThread({ id, back, embedded = false, readOnly = false, canModerate = false, onFinding }: { id: string; back?(): void; embedded?: boolean; readOnly?: boolean; canModerate?: boolean; onFinding?(post: ForumPost): void }) {
+  const data = usePhaseData<{ post: ForumPost } & Page<ForumPost>>('/threads/' + id, embedded ? 5000 : undefined);
   const [editing, setEditing] = useState<ForumPost>();
   const [quote, setQuote] = useState<ForumPost>();
   const [flag, setFlag] = useState<string>();
@@ -169,8 +170,33 @@ export function ForumThread({ id, back }: { id: string; back?(): void }) {
       setExtra(items => [...items, ...result.items]); setCursor(result.nextCursor ?? ''); setError('');
     } catch (error) { setError(phaseError(error)); }
   }
+  const [moderating, setModerating] = useState<string>();
+  const [uploading,setUploading] = useState(false);
+  async function sendPhoto(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const file = new FormData(form).get('photo');
+    if (!(file instanceof File) || !file.size || file.size > 6 * 1024 * 1024) { setError('Pilih gambar hingga 6 MB.'); return; }
+    setUploading(true); setError('');
+    try {
+      await phaseRequest('/threads/' + id + '/photo', {method:'POST',headers:{'Content-Type':file.type},body:file});
+      form.reset(); data.reload(); setNotice('Foto terkirim.');
+    } catch (e) {setError(phaseError(e));} finally {setUploading(false);}
+  }
   const card = (post: ForumPost) => <div key={post.id} className="space-y-2">
-    <PostCard post={post} onQuote={() => { setEditing(undefined); setQuote(post); }} onEdit={() => setEditing(post)} onFlag={() => setFlag(post.id)} />
+    {readOnly ? <article className="rounded-md border-l-2 border-primary bg-muted/40 p-3"><b>{post.alias}</b>
+      {post.quote && <blockquote className="my-1 border-l pl-2 text-muted-foreground">{post.quote.body}</blockquote>}
+      <p className="whitespace-pre-line break-words">{post.body}</p></article> : <PostCard post={post} onQuote={() => { setEditing(undefined); setQuote(post); }} onEdit={() => setEditing(post)} onFlag={() => setFlag(post.id)} />}
+    {post.photo && !post.hidden && <a href={'/api/v1/posts/' + post.id + '/photo'} target="_blank" rel="noreferrer" aria-label={'Buka foto dari ' + post.alias}>
+      <Image unoptimized width={480} height={300} className="h-auto max-h-64 w-auto rounded-lg object-contain" src={'/api/v1/posts/' + post.id + '/photo'} alt={'Foto diskusi dari ' + post.alias}/></a>}
+    {embedded && onFinding && !post.hidden && !!post.threadId && <Button type="button" variant="outline" size="sm" onClick={() => onFinding(post)}>Jadikan temuan</Button>}
+    {canModerate && post.threadId && !post.hidden && <Button size="sm" variant="ghost" onClick={() => setModerating(post.id)}>Sembunyikan pesan</Button>}
+    {moderating === post.id && <form className="grid gap-2 rounded-lg border p-3" onSubmit={async e=>{
+      e.preventDefault(); const reason = new FormData(e.currentTarget).get('reason');
+      try { await phaseWrite('/posts/'+post.id+'/hide','POST',{reason,expectedVersion:post.version}); setModerating(undefined); setExtra([]); setCursor(undefined); data.reload(); }
+      catch (cause) { setError(phaseError(cause)); }
+    }}><Label htmlFor={'reason-'+post.id}>Alasan moderasi</Label><Input id={'reason-'+post.id} name="reason" minLength={4} maxLength={600} required/>
+      <div className="flex gap-2"><Button>Sembunyikan</Button><Button type="button" variant="outline" onClick={()=>setModerating(undefined)}>Batal</Button></div></form>}
     {flag === post.id && <FlagForm id={post.id} done={() => { setFlag(undefined); setNotice('Laporan dikirim ke moderator.'); }} />}
     {editing?.id === post.id && <Compose path={'/posts/' + post.id} editing={post} thread={!post.threadId}
       cancel={() => setEditing(undefined)} done={result => {
@@ -178,18 +204,21 @@ export function ForumThread({ id, back }: { id: string; back?(): void }) {
       }} />}
   </div>;
   return <section className="mx-auto max-w-3xl space-y-4">
-    {back ? <Button variant="ghost" onClick={back}><ArrowLeft aria-hidden="true" /> Diskusi kasus</Button>
+    {embedded ? <header><h2 className="text-lg font-semibold">Diskusi kasus</h2><p className="text-sm text-muted-foreground">{readOnly ? 'Percakapan publik · Hanya baca' : 'Seluruh riwayat percakapan dapat dibaca publik setelah kasus dipublikasikan.'}</p></header> : back ? <Button variant="ghost" onClick={back}><ArrowLeft aria-hidden="true" /> Diskusi kasus</Button>
       : <Button asChild variant="ghost"><Link href="/forum"><ArrowLeft aria-hidden="true" /> Forum komunitas</Link></Button>}
     <FormMessage error={error || data.error} message={notice} />
     {!data.value && !data.error && <p role="status" className="text-sm text-muted-foreground">Memuat diskusi…</p>}
     {data.value && <>
-      <h1 className="break-words text-3xl font-semibold tracking-tight">{data.value.post.title}</h1>
-      {card(data.value.post)}
+      {!embedded && <><h1 className="break-words text-3xl font-semibold tracking-tight">{data.value.post.title}</h1>
+      {card(data.value.post)}</>}
       <h2 className="pt-2 text-lg font-semibold">Komentar</h2>
       {data.value.items.length === 0 && <p className="text-sm text-muted-foreground">Belum ada komentar.</p>}
       {[...data.value.items, ...extra].map(card)}
       {(cursor ?? data.value.nextCursor) && <Button variant="outline" onClick={more}>Muat komentar lainnya</Button>}
-      {!data.value.post.hidden && (!data.value.post.mine || !!data.value.post.publishedVersion)
+      {embedded && !readOnly && <form onSubmit={sendPhoto} className="grid gap-2 rounded-lg border p-3">
+        <Label htmlFor="case-chat-photo">Foto untuk percakapan</Label><Input type="file" id="case-chat-photo" name="photo" accept="image/png,image/jpeg,image/webp" required/>
+        <Button type="submit" variant="outline" disabled={uploading}>{uploading ? 'Mengirim…' : 'Kirim foto'}</Button></form>}
+      {readOnly ? null : !data.value.post.hidden && (!data.value.post.mine || !!data.value.post.publishedVersion)
         ? <Compose key={quote?.id ?? 'comment'} path={'/threads/' + id + '/posts'} quote={quote} cancel={quote ? () => setQuote(undefined) : undefined}
           done={result => { setQuote(undefined); setNotice(forumStatus[result.state]); data.reload(); setExtra([]); setCursor(undefined); }} />
         : <p className="text-sm text-muted-foreground">Komentar tersedia setelah thread disetujui.</p>}

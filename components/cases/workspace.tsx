@@ -1,27 +1,28 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft, CalendarDays, Download, GitBranch, History, LockKeyhole, MapPin, MessageSquareText, Users } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Download, GitBranch, History, LockKeyhole, MapPin, Users } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { Button } from '@/components/ui/button';
 import { ReportRequestError } from '@/components/reports/api';
 import { accessLost, caseError, displayDay, roleLabels, runCase, type CaseDetail, type HistoryItem, type Page, type Snapshot } from './api';
 import { CaseCanvas, type SaveCase } from './canvas';
+import { OfficialReport } from './document';
+import { PublicRoom } from './public-room';
 import { CaseMembers } from './members';
 import { SourceList } from './source-fields';
 import { CaseTimeline } from './timeline';
-import { Forum } from '@/components/phase07/forum';
+import { Forum, ForumThread, type ForumPost } from '@/components/phase07/forum';
 import { PrivateMap } from '@/components/phase07/maps';
 import { ExportsPanel } from '@/components/phase07/exports';
 
 const tabs = [
   { id: 'overview', name: 'Ringkasan', icon: LockKeyhole },
-  { id: 'canvas', name: 'Canvas', icon: GitBranch },
+  { id: 'room', name: 'Ruang kasus', icon: GitBranch },
   { id: 'timeline', name: 'Kronologi', icon: CalendarDays },
-  { id: 'discussion', name: 'Diskusi', icon: MessageSquareText },
   { id: 'map', name: 'Peta', icon: MapPin },
-  { id: 'exports', name: 'Ekspor', icon: Download },
+  { id: 'exports', name: 'Report kasus', icon: Download },
   { id: 'members', name: 'Anggota', icon: Users },
   { id: 'history', name: 'Riwayat', icon: History },
 ] as const;
@@ -31,8 +32,9 @@ const actionLabels: Record<string, string> = {
 };
 
 export function CaseWorkspace({ id }: { id: string }) {
+  const [sourceMessage, setSourceMessage] = useState<ForumPost>();
   const path = '/' + id;
-  const [tab, setTab] = useState<typeof tabs[number]['id']>('overview');
+  const [tab, setTab] = useState<typeof tabs[number]['id']>('room');
   const [detail, setDetail] = useState<CaseDetail>();
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [latest, setLatest] = useState(0);
@@ -74,8 +76,7 @@ export function CaseWorkspace({ id }: { id: string }) {
     } catch (error) {
       if (sequence !== request.current || signal?.aborted) return;
       if (accessLost(error)) {
-        if (error instanceof ReportRequestError && error.status === 401 && !hasLoaded.current) setError(caseError(error));
-        else revokeAccess();
+        revokeAccess();
       } else setError(caseError(error));
     }
   }, [path, revokeAccess]);
@@ -151,16 +152,13 @@ export function CaseWorkspace({ id }: { id: string }) {
 
   return <div className="min-w-0 space-y-4">
     <Link href="/kasus" className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"><ArrowLeft aria-hidden="true" className="size-4" /> Kasus saya</Link>
-    {lost ? <section role="alert" className="rounded-xl border bg-card p-5">
-      <h1 className="text-xl font-semibold">Akses kasus tidak tersedia</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Keanggotaan mungkin sudah dicabut atau sesi sudah berakhir.</p>
-    </section> : <>
+    {lost ? <PublicRoom id={id} /> : <>
       {!detail && !error && <p role="status" className="text-sm text-muted-foreground">Memuat kasus…</p>}
       {detail && <header className="flex flex-wrap items-end justify-between gap-3 border-b pb-4">
         <div className="min-w-0">
           <h1 className="break-words text-3xl font-semibold tracking-tight">{detail.title}</h1>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-            <LockKeyhole aria-hidden="true" className="size-4" /> Privat · {roleLabels[detail.role]}
+            <LockKeyhole aria-hidden="true" className="size-4" /> {detail.published ? 'Publik' : 'Privat'} · {roleLabels[detail.role]}
           </p>
         </div>
         {snapshot && <span className="rounded-md border bg-card px-2.5 py-1 text-sm tabular-nums">Versi {snapshot.version}</span>}
@@ -182,15 +180,18 @@ export function CaseWorkspace({ id }: { id: string }) {
       </div>}
       {detail && snapshot && <>
         {tab === 'overview' && <CaseOverview detail={detail} snapshot={snapshot} />}
-        {tab === 'canvas' && <CaseCanvas snapshot={snapshot} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion}
-          locked={busy || conflict} save={save} />}
+        {tab === 'room' && <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(20rem,2fr)]">
+          <CaseCanvas mayReview={detail.role === 'owner' || detail.role === 'moderator'} sourceMessage={sourceMessage} clearSource={() => setSourceMessage(undefined)} snapshot={snapshot} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion}
+          locked={busy || conflict} save={save} />
+          <aside className="min-w-0 rounded-xl border bg-card p-4 xl:sticky xl:top-4 xl:max-h-[90svh] xl:overflow-y-auto">
+            {detail.threadId ? <ForumThread id={detail.threadId} embedded canModerate={detail.role === 'owner' || detail.role === 'moderator'} onFinding={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion ? setSourceMessage : undefined} /> : <Forum caseId={id} />}
+          </aside></div>}
         {tab === 'timeline' && <CaseTimeline snapshot={snapshot} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion}
           locked={busy || conflict} save={save} />}
-        {tab === 'discussion' && <Forum caseId={id} />}
         {tab === 'map' && <PrivateMap id={id} events={snapshot.events} version={snapshot.version} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion} />}
-        {tab === 'exports' && <ExportsPanel detail={detail} initialVersion={snapshot.version} />}
+        {tab === 'exports' && <><OfficialReport detail={detail} snapshot={snapshot} /><ExportsPanel detail={detail} initialVersion={snapshot.version} /></>}
         {tab === 'members' && <CaseMembers detail={detail} refresh={checkAccess} />}
-        {tab === 'history' && <CaseHistory key={snapshot.currentVersion} path={path} select={async version => { await load(version); setTab('canvas'); }} />}
+        {tab === 'history' && <CaseHistory key={snapshot.currentVersion} path={path} select={async version => { await load(version); setTab('room'); }} />}
       </>}
     </>}
   </div>;

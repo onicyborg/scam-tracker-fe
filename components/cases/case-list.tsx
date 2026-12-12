@@ -2,19 +2,18 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, FolderLock, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import { usePhaseData } from '@/components/phase07/api';
 import { caseError, displayDay, roleLabels, runCase, type CaseSummary, type Page } from './api';
 
 export function CaseList() {
   const router = useRouter();
   const [items, setItems] = useState<CaseSummary[]>();
   const [cursor, setCursor] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
+  const [publicCursor, setPublicCursor] = useState('');
+  const publicCases = usePhaseData<Page<{id: string; summary: string}>>('/cases/public' + (publicCursor ? '?before=' + publicCursor : ''));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -37,12 +36,6 @@ export function CaseList() {
     finally { setBusy(false); }
   }
 
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    await open('', { title: data.get('title'), description: data.get('description') });
-  }
-
   async function open(path: string, data: object) {
     setBusy(true);
     setError('');
@@ -59,24 +52,16 @@ export function CaseList() {
           <h1 className="text-3xl font-semibold tracking-tight">Kasus saya</h1>
           <p className="mt-1 text-sm text-muted-foreground">Susun sumber, hubungan, dan kronologi dalam kasus privat.</p>
         </div>
-        <Button onClick={() => setShowForm(value => !value)} aria-expanded={showForm} aria-controls="case-create">
-          <Plus aria-hidden="true" /> Kasus baru
-        </Button>
+        <Button asChild><Link href="/laporan/baru"><Plus />Buat laporan</Link></Button>
       </header>
       {error && <p className="rounded-lg border border-destructive/30 bg-card p-3 text-sm text-destructive" role="alert">
         {error} {error === 'Masuk untuk membuka kasus.' && <Link className="underline" href="/masuk">Masuk</Link>}
       </p>}
-      {showForm && <form id="case-create" onSubmit={save} className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
-        <h2 className="font-semibold">Buat kasus privat</h2>
-        <div className="space-y-1.5"><Label htmlFor="case-title">Judul kasus</Label><Input id="case-title" name="title" maxLength={120} required autoFocus /></div>
-        <div className="space-y-1.5"><Label htmlFor="case-description">Ringkasan (opsional)</Label><Textarea id="case-description" name="description" maxLength={2000} /></div>
-        <Button disabled={busy} type="submit">Buat kasus</Button>
-      </form>}
       {!items && !error && <p role="status" className="text-sm text-muted-foreground">Memuat kasus…</p>}
       {items?.length === 0 && <div className="rounded-xl border bg-card p-6">
         <FolderLock aria-hidden="true" className="mb-3 size-6 text-primary" />
         <h2 className="font-semibold">Belum ada kasus</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Buat kasus baru atau terima undangan dari pemilik kasus.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Kirim laporan untuk membuka kasus atau terima undangan dari pemilik kasus.</p>
       </div>}
       {items && items.length > 0 && <ul className="divide-y overflow-hidden rounded-xl border bg-card">
         {items.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
@@ -90,6 +75,14 @@ export function CaseList() {
         </li>)}
       </ul>}
       {cursor && <Button variant="outline" onClick={loadNext} disabled={busy}>Muat kasus lainnya</Button>}
+      <section className="space-y-3"><h2 className="text-xl font-semibold">Kasus publik</h2>
+        {publicCases.error && <p role="alert">{publicCases.error}</p>}
+        {publicCases.value?.items.map(item => <Link className="block rounded-lg border bg-card p-4 hover:border-primary" key={item.id} href={'/kasus/' + item.id}>
+          <strong>Kasus {item.id.slice(-6)}</strong><p className="text-sm text-muted-foreground">{item.summary}</p></Link>)}
+        {publicCases.value?.items.length === 0 && <p>Belum ada kasus yang dipublikasikan.</p>}
+        {publicCases.value?.nextCursor && <Button variant="outline" onClick={() => setPublicCursor(publicCases.value!.nextCursor!)}>Halaman berikutnya</Button>}
+        {publicCursor && <Button variant="ghost" onClick={() => setPublicCursor('')}>Ke halaman pertama</Button>}
+      </section>
     </div>
   );
 }

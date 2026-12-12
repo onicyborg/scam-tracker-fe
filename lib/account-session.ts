@@ -1,12 +1,12 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-export async function hasActiveSession() {
+export async function sessionProfile() {
   const apiOrigin = process.env.API_ORIGIN;
-  if (!apiOrigin) return false;
+  if (!apiOrigin) return null;
 
   const cookie = (await headers()).get('cookie');
-  if (!cookie) return false;
+  if (!cookie) return null;
 
   const account = await fetch(new URL('/api/v1/me', apiOrigin), {
     headers: { cookie },
@@ -14,9 +14,12 @@ export async function hasActiveSession() {
     redirect: 'error',
     signal: AbortSignal.timeout(8000),
   }).catch(() => null);
-  return account?.status === 200;
+  return account?.ok ? await account.json() as {staffRole?: string; recoveryRequired: boolean} : null;
 }
 
+export async function hasActiveSession() { return !!(await sessionProfile()); }
+
 export async function redirectSignedIn() {
-  if (await hasActiveSession()) redirect('/akun/keamanan');
+  const profile = await sessionProfile();
+  if (profile) redirect(profile.recoveryRequired ? '/akun/keamanan' : '/dashboard');
 }

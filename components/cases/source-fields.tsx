@@ -8,11 +8,24 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 
+function MessageSource({ id }: { id: string }) {
+  const [message, setMessage] = useState<{ alias: string; body: string }>();
+  const [error, setError] = useState('');
+  async function open() {
+    if (message) { setMessage(undefined); return; }
+    try { setError(''); setMessage(await reportRequest('/posts/' + id)); }
+    catch { setError('Pesan sumber tidak tersedia.'); }
+  }
+  return <span className="block"><button type="button" className="font-medium text-primary underline" aria-expanded={!!message} onClick={open}>Lihat pesan sumber</button>
+    {message && <span className="mt-1 block rounded-md border-l-2 border-primary bg-muted p-2"><strong>{message.alias}</strong> · {message.body}</span>}
+    {error && <span role="status">{error}</span>}</span>;
+}
+
 export function SourceList({ sources, restrictedSources }: { sources: Source[]; restrictedSources: number }) {
   if (!sources.length && !restrictedSources) return <span className="text-muted-foreground">Belum ada sumber</span>;
   return <ul className="space-y-1 text-sm text-muted-foreground">
     {sources.map((source, index) => <li key={index} className="break-words">
-      {source.kind === 'note' ? source.text : source.kind === 'report'
+      {source.kind === 'message' ? <MessageSource id={source.id} /> : source.kind === 'note' ? source.text : source.kind === 'report'
         ? <Link className="font-medium text-primary underline underline-offset-2" href={'/laporan/' + source.id}>Buka laporan sumber</Link>
         : <Link className="font-medium text-primary underline underline-offset-2" href={'/api/v1/evidence/' + source.id + '/status'} target="_blank" rel="noreferrer">Lihat status bukti</Link>}
     </li>)}

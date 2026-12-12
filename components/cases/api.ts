@@ -6,13 +6,13 @@ export type Snapshot = {
   version: number; currentVersion: number; nodes: WithAcl<CaseNode>[]; edges: WithAcl<CaseEdge>[]; events: WithAcl<CaseEvent>[];
 };
 export type Member = { id: string; alias: string; role: CaseRole; accepted: boolean; isCreator: boolean };
-export type CaseDetail = { id: string; title: string; description: string; role: CaseRole; version: number; members: Member[] };
+export type CaseDetail = { published?: boolean; requests?: {id: string; alias: string}[]; threadId?: string | null; id: string; title: string; description: string; role: CaseRole; version: number; members: Member[] };
 export type CaseSummary = Pick<CaseDetail, 'id' | 'title' | 'role' | 'version'> & { updatedAt: string; accepted: boolean };
 export type HistoryItem = { version: number; action: string; createdAt: string; alias: string | null };
 export type Page<T, Cursor = string> = { items: T[]; nextCursor: Cursor | null };
-export const roleLabels: Record<CaseRole, string> = { owner: 'Pemilik', editor: 'Editor', viewer: 'Pembaca' };
+export const roleLabels: Record<CaseRole, string> = { owner: 'Pemilik', moderator: 'Moderator kasus', editor: 'Anggota', viewer: 'Pembaca' };
 export const nodeLabels = { BANK: 'Rekening bank', WALLET: 'Dompet digital', QRIS: 'QRIS', WEBSITE: 'Situs web',
-  SOCIAL: 'Akun sosial', EVIDENCE: 'Bukti', EVENT: 'Kejadian', LOCATION: 'Lokasi' };
+  SOCIAL: 'Akun sosial', EVIDENCE: 'Bukti', EVENT: 'Kejadian', LOCATION: 'Lokasi', PHONE: 'Nomor telepon', PERSON: 'Pihak yang disebut', OTHER: 'Catatan lain' };
 export const relationLabels = { PAYMENT: 'Pembayaran', COMMUNICATION: 'Komunikasi', REFERENCES: 'Rujukan',
   SAME_LOCATION: 'Lokasi yang sama', OTHER: 'Lainnya' };
 
