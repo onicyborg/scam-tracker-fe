@@ -16,7 +16,10 @@ const options = [
 export type CheckType = typeof options[number]['type'];
 export const checkerResultKey = 'scamtracker:checker-result:v1';
 
-export function CheckForm({ initialType = 'bank' }: { initialType?: CheckType }) {
+export function CheckForm({ initialType = 'bank', onResult }: {
+  initialType?: CheckType;
+  onResult?: (result: CheckerResult) => void;
+}) {
   const router = useRouter();
   const [type, setType] = useState<CheckType>(initialType);
   const [catalog, setCatalog] = useState<Providers>();
@@ -68,8 +71,12 @@ export function CheckForm({ initialType = 'bank' }: { initialType?: CheckType })
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
       });
       const result: CheckerResult = await response.json();
-      sessionStorage.setItem(checkerResultKey, JSON.stringify(result));
-      router.push('/cek/hasil');
+      if (onResult) {
+        onResult(result);
+      } else {
+        sessionStorage.setItem(checkerResultKey, JSON.stringify(result));
+        router.push('/cek/hasil');
+      }
     } catch {
       setFeedback('Pengecekan belum bisa dilakukan. Coba lagi.');
     } finally {
