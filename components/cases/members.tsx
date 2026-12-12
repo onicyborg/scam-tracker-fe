@@ -71,7 +71,7 @@ export function CaseMembers({ detail, refresh }: { detail: CaseDetail; refresh()
         <div><p className="break-all font-medium">{member.alias}</p>
           <p className="text-sm text-muted-foreground">{roleLabels[member.role]}{member.isCreator ? ' · Pembuat kasus' : ''}
             {!member.accepted ? ' · Undangan menunggu' : ''}</p></div>
-        {owner && !member.isCreator && <div className="flex flex-wrap gap-1">
+        {owner && member.role !== 'owner' && <div className="flex flex-wrap gap-1">
           <Button size="sm" variant="outline" disabled={busy} onClick={() => setEditing(member)} aria-label={'Ubah peran ' + member.alias}>Ubah peran</Button>
           <Button size="sm" variant="ghost" disabled={busy} aria-label={'Cabut akses ' + member.alias} onClick={() => {
             if (!window.confirm('Cabut akses kasus untuk ' + member.alias + '?')) return;
