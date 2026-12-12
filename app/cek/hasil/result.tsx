@@ -38,7 +38,7 @@ export function CheckerResultView() {
   }, []);
 
   if (result === undefined) return <p role="status">Memuat hasil…</p>;
-  if (!result) return <CheckForm />;
+  if (!result) return <CheckForm onResult={setResult} />;
 
   const [title, description] = descriptions[result.status];
   const needsAlternate = result.status === 'AMBIGUOUS_MATCH' || result.status === 'INSUFFICIENT_IDENTIFIER';
