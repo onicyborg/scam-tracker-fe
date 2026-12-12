@@ -184,3 +184,14 @@ html, body { overflow-x: clip; }
 @media(max-width:767px){.reports-shell main{padding:12px}input,select,textarea{font-size:16px}}
 .compact-room .room-handle,.compact-room[data-discussion=true] .canvas-pane,.compact-room[data-discussion=false] .discussion-pane {display:none}
 .compact-room .canvas-pane,.compact-room .discussion-pane {flex:1 1 100%!important}
+
+.canvas-node-editor:has([data-map-expanded="true"]) { width: min(62rem, calc(100vw - 2rem)); }
+.canvas-node-editor [data-map-expanded="true"] canvas { height: min(42dvh, 26rem); }
+[data-sileo-title] { color: var(--foreground); }
+[data-sileo-viewport] { z-index: 90; }
+@media (prefers-reduced-motion: reduce) {
+  [data-sileo-viewport] *, [data-sileo-viewport] *::before, [data-sileo-viewport] *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

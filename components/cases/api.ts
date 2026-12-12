@@ -16,8 +16,8 @@ export const nodeLabels = { BANK: 'Rekening bank', WALLET: 'Dompet digital', QRI
 export const relationLabels = { PAYMENT: 'Pembayaran', COMMUNICATION: 'Komunikasi', REFERENCES: 'Rujukan',
   SAME_LOCATION: 'Lokasi yang sama', OTHER: 'Lainnya' };
 
-export function runCase<T>(path = '', method?: string, data?: object) {
-  return reportRequest<T>('/cases' + path, method ? data ? writeReport(method, data) : { method } : undefined);
+export function runCase<T>(path = '', method?: string, data?: object, notify = true) {
+  return reportRequest<T>('/cases' + path, method ? data ? writeReport(method, data) : { method } : undefined, notify);
 }
 
 export function accessLost(error: unknown) {
@@ -35,6 +35,10 @@ export function caseError(error: unknown) {
     CASE_SOURCE_NOT_FOUND: 'Sumber tidak tersedia atau kamu tidak memiliki izin untuk membukanya.',
     CASE_SOURCE_LIMIT: 'Tiap item dapat memiliki maksimal delapan sumber.',
     CASE_CONTENT_LIMIT: 'Jumlah item pada kasus sudah mencapai batas.',
+    CASE_ATTACHMENT_INVALID: 'Pilih JPG, PNG, WEBP, atau PDF yang valid, maksimal 8 MiB.',
+    CASE_ATTACHMENT_UNAVAILABLE: 'Penyimpanan lampiran belum tersedia.',
+    CASE_ATTACHMENT_SCAN_UNAVAILABLE: 'Pemindaian PDF sedang tidak tersedia. Coba lagi nanti.',
+    CASE_QRIS_INVALID: 'Gambar harus memuat satu kode QRIS yang valid dan bisa dibaca.',
     CASE_ITEM_NOT_FOUND: 'Item sudah tidak ada dalam versi terkini.',
     CASE_EDGE_INVALID: 'Pilih dua node yang berbeda.',
     CASE_INVITEE_NOT_FOUND: 'Alias terverifikasi tidak ditemukan atau undangan sudah dicabut.',

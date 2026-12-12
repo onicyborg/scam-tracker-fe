@@ -1,4 +1,6 @@
 'use client';
+import { sileo } from 'sileo';
+import { reportRequest } from '@/components/reports/api';
 import { RoomPanels } from './room-panels';
 
 import Link from 'next/link';
@@ -42,8 +44,8 @@ export function CaseWorkspace({ id }: { id: string }) {
   const [conflict, setConflict] = useState(false);
   const [lost, setLost] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [deletingCanvas, setDeletingCanvas] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const request = useRef(0);
   const blocked = useRef(false);
   const ownCommit = useRef(false);
@@ -55,7 +57,6 @@ export function CaseWorkspace({ id }: { id: string }) {
     setLost(true);
     setDetail(undefined);
     setSnapshot(undefined);
-    setNotice('');
     setError('');
   }, []);
 
@@ -128,17 +129,36 @@ export function CaseWorkspace({ id }: { id: string }) {
     };
   }, [active, checkAccess, id, lost, revokeAccess]);
 
-  const save: SaveCase = async (suffix, method, data) => {
+  const save: SaveCase = async (suffix, method, data, file) => {
     if (!snapshot || blocked.current || ownCommit.current || conflict) return false;
+    const operations = (data as { operations?: { type: string; id?: string }[] }).operations;
+    const deletion = suffix === '/canvas' && operations?.length === 1 ? operations[0] : undefined;
+    const removesNode = deletion?.type === 'deleteNode';
+    const removesEdge = deletion?.type === 'deleteEdge';
+    const isDeletion = removesNode || removesEdge;
+
     ownCommit.current = true;
-    setBusy(true);
+    if (isDeletion) setDeletingCanvas(true);
+    else setBusy(true);
     setError('');
-    setNotice('');
     try {
-      const result = await runCase<{ version: number }>(path + suffix, method, { ...data, expectedVersion: snapshot.version });
+      const input = { ...data, expectedVersion: snapshot.version };
+      const result = file ? await reportRequest<{ version: number }>('/cases' + path + suffix, {
+        method, headers: { 'Content-Type': file.type, 'X-Node-Metadata': encodeURIComponent(JSON.stringify(input)) }, body: file,
+      }) : await runCase<{ version: number }>(path + suffix, method, input, !isDeletion);
+      if (isDeletion) {
+        const deletedId = deletion?.id;
+        setSnapshot(current => current?.version === snapshot.version ? {
+          ...current, version: result.version, currentVersion: result.version,
+          nodes: removesNode ? current.nodes.filter(node => node.id !== deletedId) : current.nodes,
+          edges: current.edges.filter(edge => removesNode ? edge.from !== deletedId && edge.to !== deletedId : edge.id !== deletedId),
+        } : current);
+        sileo.success({ title: removesNode ? 'Node dihapus' : 'Relasi dihapus' });
+      } else {
+        await load();
+      }
       setLatest(current => Math.max(current, result.version));
-      await load();
-      if (!blocked.current) setNotice('Perubahan tersimpan.');
+
       return !blocked.current;
     } catch (error) {
       if (accessLost(error)) { revokeAccess(); return false; }
@@ -147,7 +167,8 @@ export function CaseWorkspace({ id }: { id: string }) {
       return false;
     } finally {
       ownCommit.current = false;
-      setBusy(false);
+      if (isDeletion) setDeletingCanvas(false);
+      else setBusy(false);
     }
   };
 
@@ -167,21 +188,20 @@ export function CaseWorkspace({ id }: { id: string }) {
       {detail && <nav aria-label="Bagian kasus" className="flex flex-wrap gap-1 border-b pb-2">
         {tabs.map(({ id, name, icon: Icon }) => <Button key={id} type="button" size="sm"
           variant={tab === id ? 'secondary' : 'ghost'} aria-current={tab === id ? 'page' : undefined}
-          onClick={() => { setTab(id); setNotice(''); }}><Icon aria-hidden="true" />{name}</Button>)}
+          onClick={() => setTab(id)}><Icon aria-hidden="true" />{name}</Button>)}
       </nav>}
       {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-card p-3 text-sm text-destructive">
         <span>{error} {error === 'Masuk untuk membuka kasus.' && <Link className="underline" href="/masuk">Masuk</Link>}</span>
         {conflict && <Button variant="outline" disabled={busy} onClick={() => void load()}>Tinjau versi terbaru</Button>}
         {!detail && error !== 'Masuk untuk membuka kasus.' && <Button variant="outline" onClick={() => void load()}>Coba lagi</Button>}
       </div>}
-      {notice && <p role="status" className="text-sm font-medium text-primary">{notice}</p>}
-      {snapshot && latest > snapshot.version && !conflict && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-secondary/50 p-3">
+      {snapshot && latest > snapshot.version && !conflict && !deletingCanvas && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-secondary/50 p-3">
         <p role="status" className="text-sm">Versi {latest} tersedia. Kamu sedang melihat versi {snapshot.version}.</p>
         <Button variant="outline" size="sm" disabled={busy} onClick={() => void load()}>Muat versi terbaru</Button>
       </div>}
       {detail && snapshot && <>
         {tab === 'overview' && <CaseOverview detail={detail} snapshot={snapshot} />}
-        {tab === 'room' && <RoomPanels storageKey={'discussion-width:'+id} canvas={<CaseCanvas mayReview={detail.role === 'owner' || detail.role === 'moderator'} sourceMessage={sourceMessage} clearSource={() => setSourceMessage(undefined)} snapshot={snapshot} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion}
+        {tab === 'room' && <RoomPanels storageKey={'discussion-width:'+id} canvas={<CaseCanvas caseId={id} saveError={error} mayReview={detail.role === 'owner' || detail.role === 'moderator'} sourceMessage={sourceMessage} clearSource={() => setSourceMessage(undefined)} snapshot={snapshot} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion}
           locked={busy || conflict} save={save} />} chat={detail.threadId ? <ForumThread id={detail.threadId} embedded canModerate={detail.role === 'owner' || detail.role === 'moderator'} onFinding={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion ? setSourceMessage : undefined} /> : <Forum caseId={id} />} />}
         {tab === 'timeline' && <CaseTimeline snapshot={snapshot} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion}
           locked={busy || conflict} save={save} />}

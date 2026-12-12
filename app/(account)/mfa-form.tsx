@@ -1,5 +1,7 @@
 'use client';
 
+import { sileo } from 'sileo';
+
 import { type FormEvent, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -31,6 +33,7 @@ export function MfaForm({ enrollment = false, enabled = false }: { enrollment?: 
         setSetup({ key, backupCodes: result.backupCodes });
       } else if (enrollment) {
         setActive(true);
+        sileo.success({ title: 'Autentikasi dua faktor aktif' });
         setSetup(null);
       } else {
         window.location.replace('/dashboard');

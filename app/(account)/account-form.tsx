@@ -1,5 +1,7 @@
 'use client';
 
+import { sileo } from 'sileo';
+
 import { type FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -27,14 +29,12 @@ export function AccountForm({ mode, token }: { mode: keyof typeof forms; token?:
   const form = forms[mode];
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
     setPending(true);
     setError('');
-    setNotice('');
     const data = Object.fromEntries(new FormData(event.currentTarget));
     if (mode === 'register') data.callbackURL = '/verifikasi-email';
     if (mode === 'request') data.redirectTo = '/reset-password';
@@ -51,10 +51,10 @@ export function AccountForm({ mode, token }: { mode: keyof typeof forms; token?:
           'Permintaan gagal. Periksa isianmu atau coba lagi.');
         return;
       }
-      if (mode === 'register') router.push('/verifikasi-email?status=sent');
+      if (mode === 'register') { sileo.success({ title: 'Pendaftaran berhasil' }); router.push('/verifikasi-email?status=sent'); }
       if (mode === 'login') window.location.replace(result.twoFactorRedirect ? '/masuk/mfa' : '/dashboard');
-      if (mode === 'request') setNotice('Jika email terdaftar, tautan reset akan dikirim.');
-      if (mode === 'reset') router.push('/masuk?status=reset');
+      if (mode === 'request') sileo.info({ title: 'Jika email terdaftar, tautan reset akan dikirim.' });
+      if (mode === 'reset') { sileo.success({ title: 'Kata sandi diperbarui' }); router.push('/masuk?status=reset'); }
     } catch {
       setError('Koneksi terputus. Coba lagi.');
     } finally {
@@ -82,7 +82,6 @@ export function AccountForm({ mode, token }: { mode: keyof typeof forms; token?:
             );
           })}
           {error && <p role="alert" className="account-notice">{error}</p>}
-          {notice && <p role="status" className="account-notice">{notice}</p>}
           <Button type="submit" className="account-submit" disabled={pending}>
             {pending ? 'Memproses…' : form.action}
           </Button>

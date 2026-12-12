@@ -1,5 +1,7 @@
 'use client';
 
+import { sileo } from 'sileo';
+
 import { type FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CircleCheck, LogOut, Mail, MessageCircle, ShieldCheck } from 'lucide-react';
@@ -32,7 +34,6 @@ const errors: Record<string, string> = {
 export default function SecurityPage() {
   const [account, setAccount] = useState<Account | null>();
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [challengeId, setChallengeId] = useState<string>();
   const [pending, setPending] = useState(false);
 
@@ -57,7 +58,6 @@ export default function SecurityPage() {
     if (action === 'phone/challenge') headers.set('Idempotency-Key', crypto.randomUUID());
     setPending(true);
     setError('');
-    setNotice('');
     try {
       const response = await fetch('/api/v1/me/' + action, { method: 'POST', headers, body: JSON.stringify(data) });
       const result = await response.json().catch(() => ({}));
@@ -67,13 +67,13 @@ export default function SecurityPage() {
       }
       if (action === 'phone/challenge') {
         setChallengeId(result.challengeId);
-        setNotice('Kode dikirim lewat WhatsApp.');
+        sileo.success({ title: 'Kode dikirim lewat WhatsApp' });
       } else if (action === 'phone/verify') {
         setChallengeId(undefined);
         setAccount(current => current && { ...current, phone: result.phone, access: current.emailVerified ? 'L2' : 'GUEST' });
-        setNotice('Nomor WhatsApp terverifikasi.');
+        sileo.success({ title: 'Nomor WhatsApp terverifikasi' });
       } else {
-        setNotice('Buka tautan yang dikirim ke alamat email baru.');
+        sileo.success({ title: 'Tautan dikirim ke email baru' });
       }
     } catch {
       setError('Koneksi terputus. Coba lagi.');
@@ -106,7 +106,6 @@ export default function SecurityPage() {
         )}
       </div>
       {error && <p role="alert" className="account-notice">{error}</p>}
-      {notice && <p role="status" className="account-notice">{notice}</p>}
       {account === undefined && !error && <p role="status" className="account-notice account-loading">Memuat sesi…</p>}
       {account === null && <Button asChild><Link href="/masuk">Masuk untuk membuka akun</Link></Button>}
       {account?.recoveryRequired && (

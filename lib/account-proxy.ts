@@ -6,7 +6,12 @@ export async function forwardAccountRequest(request: NextRequest) {
   const target = new URL(origin);
   target.pathname = request.nextUrl.pathname;
   target.search = request.nextUrl.search;
+  const isCanvasUpload = request.method === 'POST' && /^\/api\/v1\/cases\/[^/]+\/canvas\/attachment$/.test(target.pathname);
   const headers = new Headers();
+  if (isCanvasUpload) {
+    const metadata = request.headers.get('x-node-metadata');
+    if (metadata) headers.set('x-node-metadata', metadata);
+  }
   for (const name of ['content-type', 'origin', 'referer', 'cookie', 'sec-fetch-site', 'sec-fetch-mode', 'sec-fetch-dest', 'idempotency-key']) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
@@ -21,7 +26,7 @@ export async function forwardAccountRequest(request: NextRequest) {
       duplex: write ? 'half' : undefined,
       redirect: 'manual',
       cache: 'no-store',
-      signal: AbortSignal.timeout(request.method === 'PUT' ? 30000 : 12000),
+      signal: AbortSignal.timeout(isCanvasUpload ? 45000 : request.method === 'PUT' ? 30000 : 12000),
     };
     const upstream = await fetch(target, options);
     const output = new Headers({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });

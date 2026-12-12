@@ -1,3 +1,5 @@
+import { sileo } from 'sileo';
+
 export const reportLabels = {
   DRAFT: 'Draft privat',
   PENDING_REVIEW: 'Menunggu tinjauan',
@@ -11,10 +13,17 @@ export class ReportRequestError extends Error {
   constructor(public status: number, public data: { code?: string; fieldErrors?: Record<string, string>; resetAt?: string }) { super(data.code); }
 }
 
-export async function reportRequest<T>(path: string, options: RequestInit = {}) {
+export async function reportRequest<T>(path: string, options: RequestInit = {}, notify = true) {
   const response = await fetch('/api/v1' + path, { cache: 'no-store', ...options });
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) throw new ReportRequestError(response.status, data ?? {});
+  const method = options.method?.toUpperCase();
+  const intermediate = /\/(?:intent|content|original|download)$/.test(path)
+    || (method === 'POST' && path.endsWith('/evidence'))
+    || (method === 'PUT' && path.includes('/evidence/'));
+  if (notify && method && method !== 'GET' && !intermediate) {
+    sileo.success({ title: method === 'DELETE' ? 'Item dihapus' : 'Perubahan tersimpan' });
+  }
   return data as T;
 }
 

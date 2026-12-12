@@ -1,5 +1,7 @@
 'use client';
 
+import { sileo } from 'sileo';
+
 import { useEffect, useState } from 'react';
 import { Monitor } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -31,6 +33,7 @@ export function SessionList() {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }),
       });
       if (!response.ok) throw new Error();
+      sileo.success({ title: 'Sesi dicabut' });
       setSessions(current => current?.filter(session => session.id !== id));
     } catch {
       setError('Sesi belum bisa dicabut. Coba lagi.');
