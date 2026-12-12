@@ -169,12 +169,14 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
   const attachmentPath = '/api/v1/cases/' + caseId + '/canvas/attachment/{id}'
     + (snapshot.version === snapshot.currentVersion ? '' : '?version=' + snapshot.version);
   const [draft, setSelection] = useState<Selection>();
-  const selection: Selection | undefined = sourceMessage ? { type: 'node' } : draft;
+  const selection: Selection | undefined = sourceMessage ? { type: 'node' }
+    : draft ?? (editable && inspectedId ? { type: 'node', id: inspectedId } : undefined);
   const [formError, setFormError] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
   function closeEditor() {
     clearSource();
     setSelection(undefined);
+    setInspectedId(undefined);
     setFormError('');
     setSaveFailed(false);
   }
@@ -192,6 +194,7 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
     deleting.current = true;
     setRemoved({ id, type, version: snapshot.version });
     setInspectedId(undefined);
+    setSelection(undefined);
     if (type === 'node' && position?.id === id) setPosition(undefined);
     try {
       const ok = await save('/canvas', 'PATCH', { operations: [{ type: type === 'node' ? 'deleteNode' : 'deleteEdge', id }] });
@@ -201,21 +204,20 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
     }
   }, [editable, locked, position?.id, save, snapshot.version]);
 
-  const inspectedNodeId = inspected?.id;
-  const editorOpen = !!selection;
+  const editingNodeId = node?.id;
   useEffect(() => {
-    if (!inspectedNodeId || !editable || locked || editorOpen) return;
+    if (!editingNodeId || !editable || locked) return;
     function onDelete(event: globalThis.KeyboardEvent) {
       if (event.defaultPrevented || event.key !== 'Delete' || event.repeat || event.isComposing
         || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
       event.preventDefault();
       event.stopPropagation();
-      if (inspectedNodeId) void remove('node', inspectedNodeId);
+      if (editingNodeId) void remove('node', editingNodeId);
     }
     window.addEventListener('keydown', onDelete, true);
     return () => window.removeEventListener('keydown', onDelete, true);
-  }, [editable, editorOpen, inspectedNodeId, locked, remove]);
+  }, [editable, editingNodeId, locked, remove]);
 
   async function saveSelection(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -266,7 +268,7 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
     <section ref={graphSection} aria-labelledby="case-graph-heading" className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h2 className="text-lg font-semibold" id="case-graph-heading">Peta hubungan</h2>
-          <p className="text-sm text-muted-foreground">{editable ? 'Seret titik untuk membuat relasi. Pilih node atau kabel, lalu tekan Delete untuk menghapus.' : 'Node dan relasi adalah proposal investigasi.'}</p></div>
+          <p className="text-sm text-muted-foreground">{editable ? 'Klik node untuk mengubahnya. Seret titik untuk membuat relasi atau tekan Delete untuk menghapus item aktif.' : 'Node dan relasi adalah proposal investigasi.'}</p></div>
         {editable && <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" onClick={() => setSelection({ type: 'node' })}><Plus aria-hidden="true" /> Node</Button>
 
@@ -291,7 +293,7 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
       </div>}
     </section>
     <aside className="min-w-0 space-y-3" aria-label="Daftar node dan relasi">
-      {inspected && <Dialog.Root open onOpenChange={open => { if (!open) setInspectedId(undefined); }}>
+      {inspected && !editable && !selection && <Dialog.Root open onOpenChange={open => { if (!open) setInspectedId(undefined); }}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
           <Dialog.Content aria-describedby={undefined}
@@ -308,8 +310,7 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
               attachmentUrl={inspected.attachment && attachmentPath.replace('{id}', inspected.attachment.id)}
               imageSource={inspected.kind === 'EVIDENCE' ? inspected.sources.findLast(source => source.kind === 'evidence' || source.kind === 'message') : undefined}
               full />
-            <div className="mt-4 flex items-center justify-between gap-2">
-              {editable && <p className="text-xs text-muted-foreground">Tekan Delete untuk menghapus node dan relasinya.</p>}
+            <div className="mt-4 flex justify-end">
               <Dialog.Close asChild><Button type="button" variant="outline" size="sm">Tutup</Button></Dialog.Close>
             </div>
           </Dialog.Content>
@@ -318,7 +319,15 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
       {editable && selection && <Dialog.Root open onOpenChange={open => { if (!open) closeEditor(); }}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/65" />
-          <Dialog.Content aria-describedby={undefined} className="canvas-node-editor fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border bg-card p-5 shadow-xl">
+          <Dialog.Content aria-describedby={undefined} ref={inspectedDialog} tabIndex={-1}
+            onOpenAutoFocus={event => {
+              if (!node) return;
+              event.preventDefault();
+              inspectedDialog.current?.focus();
+            }} onCloseAutoFocus={event => {
+              if (node && focusCanvasNode(node.id)) event.preventDefault();
+            }}
+            className="canvas-node-editor fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border bg-card p-5 shadow-xl">
         <Dialog.Title className="mb-4 text-lg font-semibold">{selection.id ? 'Ubah' : 'Tambah'} {selection.type === 'node' ? 'node' : 'relasi'}</Dialog.Title>
         <form key={selection.type + ':' + (selection.id ?? 'new')} onSubmit={saveSelection}
         className="space-y-3">
@@ -335,6 +344,7 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
             <Textarea id="edge-rationale" name="rationale" required maxLength={400} defaultValue={edge?.rationale} />
           </>}
         </>}
+        {node && <p className="text-xs text-muted-foreground">Tekan Esc untuk kembali ke canvas. Tekan Delete saat node aktif untuk menghapusnya.</p>}
         {(formError || saveFailed) && <p role="alert" className="text-sm text-destructive">{formError || saveError || 'Perubahan belum tersimpan. Coba lagi.'}</p>}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={locked || deletedSelection}>{selection.type === 'node' ? 'Simpan node' : 'Simpan relasi'}</Button>
