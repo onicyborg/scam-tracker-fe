@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { nodeKinds, nodeSides, relationKinds, type Point, type CaseNode, type CaseEdge, type NodeSide } from '@/contracts/cases-v1';
 import { nodeLabels, relationLabels, type Snapshot } from './api';
 import { nodeIcons, NodeDetailFields, NodePreview } from './node-details';
-import { SourceField, SourceList, sourceFrom } from './source-fields';
+import { SourceList } from './source-fields';
 
 const statusLabels = { proposal: 'Usulan', approved: 'Disetujui', clarification: 'Perlu klarifikasi' };
 export type SaveCase = (path: string, method: string, input: object, file?: File) => Promise<boolean>;
@@ -247,7 +247,7 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
       else setSaveFailed(true);
       return;
     }
-    const sources = selection.type === 'edge' ? sourceFrom(form) : sourceMessage ? [{ kind: 'message', id: sourceMessage.id }] : [];
+    const sources = selection.type === 'node' && sourceMessage ? [{ kind: 'message', id: sourceMessage.id }] : [];
     const value = selection.type === 'node'
       ? { kind, label, ...(detail || (node?.detail && kind !== 'QRIS') ? { detail } : {}), position: nodePosition }
       : { kind: form.get('kind'), from: from?.id, to: to?.id, rationale: form.get('rationale'),
@@ -334,7 +334,6 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
             <Label htmlFor="edge-rationale">Alasan hubungan</Label>
             <Textarea id="edge-rationale" name="rationale" required maxLength={400} defaultValue={edge?.rationale} />
           </>}
-          {selection.type === 'edge' && <SourceField required={!selection.id} />}
         </>}
         {(formError || saveFailed) && <p role="alert" className="text-sm text-destructive">{formError || saveError || 'Perubahan belum tersimpan. Coba lagi.'}</p>}
         <div className="flex flex-wrap gap-2">
@@ -372,7 +371,7 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
               <p className="break-words text-sm font-medium">{from?.label} → {to?.label}</p>
               <p className="text-xs text-muted-foreground">{relationLabels[item.kind]} · {statusLabels[item.status]}</p>
               <p className="break-words text-sm">{item.rationale}</p>
-              <SourceList {...item} />
+              {(item.sources.length > 0 || item.restrictedSources > 0) && <SourceList {...item} />}
               {editable && mayReview && <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="secondary" disabled={locked || item.status === 'approved'} onClick={() => void saveOperation({ type: 'review', target: 'edge', id: item.id, status: 'approved' })}>Setujui</Button>
                 <Button size="sm" variant="ghost" disabled={locked || item.status === 'clarification'} onClick={() => void saveOperation({ type: 'review', target: 'edge', id: item.id, status: 'clarification' })}>Minta klarifikasi</Button>
