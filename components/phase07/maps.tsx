@@ -35,8 +35,9 @@ function DistrictMap({ regions = emptyRegions, points = emptyPoints, selected, c
 
   useEffect(() => {
     let active = true;
-    void import('maplibre-gl').then(({ Map, NavigationControl }) => {
+    void import('maplibre-gl').then(({ Map, NavigationControl, setWorkerUrl }) => {
       if (!active || !target.current) return;
+      setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString());
       const current = new Map({
         container: target.current, bounds: [[94.5, -11.5], [141.2, 6.8]], fitBoundsOptions: { padding: 16, duration: 0 },
         attributionControl: false, scrollZoom: false, dragRotate: false, pitchWithRotate: false, touchPitch: false,
