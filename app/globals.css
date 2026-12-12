@@ -154,7 +154,11 @@ html, body { overflow-x: clip; }
 .react-flow .case-graph-node.approved {border:1px solid var(--primary)}
 .react-flow .case-graph-node.selected {outline:4px solid var(--primary)}
 .react-flow .case-graph-node small {color:var(--muted-foreground)}
+.case-graph-node .react-flow__handle:not(.connectable) { visibility: hidden; }
 .case-graph-node .react-flow__handle.connectable {
+  pointer-events: auto;
+  z-index: 1;
+  touch-action: none;
   width: 16px;
   height: 16px;
   border: 3px solid var(--card);
