@@ -24,6 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { ReportRequestError, reportError, reportLabels, reportRequest, writeReport } from './api';
 import { EvidencePanel } from './evidence-panel';
+import { Turnstile, turnstileSiteKey } from '@/components/operations/turnstile';
 
 type NextFields = Omit<ReportFields, 'target'> & {
   target?: { type: 'BANK' | 'WALLET'; provider: string; value: string } | { type: 'QRIS'; value: string } | null;
@@ -55,6 +56,8 @@ export function ReportEditor({ id }: { id?: string }) {
   const [occurredOn, setOccurredOn] = useState<ReportFields['occurredOn']>();
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [accepted, setAccepted] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileWidget, setTurnstileWidget] = useState(0);
   const [response, setResponse] = useState('');
   const [reason, setReason] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -153,19 +156,21 @@ export function ReportEditor({ id }: { id?: string }) {
   }
 
   async function submit() {
-    if (!report || pending || dirty || !accepted) return;
+    if (!report || pending || dirty || !accepted || (turnstileSiteKey && !turnstileToken)) return;
     setPending(true); setError(''); setNotice(''); setFieldErrors({});
     const body = { expectedVersion: report.version, agreementVersion: reference.agreement.version, response: response.trim() || undefined };
     const signature = JSON.stringify(body);
     if (attempt.current?.signature !== signature) attempt.current = { signature, key: crypto.randomUUID() };
     try {
-      await reportRequest('/reports/' + report.id + '/submit', writeReport('POST', body, attempt.current.key));
+      await reportRequest('/reports/' + report.id + '/submit', writeReport('POST', {
+        ...body, turnstile: turnstileToken || undefined,
+      }, attempt.current.key));
       await refresh();
       setAccepted(false);
       setResponse('');
       setNotice('Laporan dikirim untuk ditinjau.');
     } catch (cause) { failed(cause); }
-    finally { setPending(false); }
+    finally { setPending(false); setTurnstileToken(''); setTurnstileWidget(widget => widget + 1); }
   }
 
   async function withdraw(event: FormEvent<HTMLFormElement>) {
@@ -384,15 +389,17 @@ export function ReportEditor({ id }: { id?: string }) {
               <CardContent>
                 {dirty && <FieldDescription>Simpan perubahan sebelum mengirim.</FieldDescription>}
                 {fieldErrors.evidence && <FieldError>{fieldErrors.evidence}</FieldError>}
+                {report.reviewRequest && <p className="rounded-md bg-muted p-3 text-sm whitespace-pre-wrap">{report.reviewRequest}</p>}
                 {report.state === 'NEEDS_EVIDENCE' && field('response', 'Tanggapan', props =>
                   <Textarea {...props} rows={3} maxLength={4000} value={response} onChange={event => setResponse(event.target.value)} />)}
                 <Field orientation="horizontal" className="items-start gap-2.5 rounded-md bg-muted px-3 py-2.5">
                   <Checkbox id="report-agreement" className="mt-0.5" checked={accepted} onCheckedChange={value => setAccepted(value === true)} />
                   <FieldLabel htmlFor="report-agreement" className="min-h-7 cursor-pointer leading-relaxed font-normal">{reference.agreement.text}</FieldLabel>
                 </Field>
+                <Turnstile key={turnstileWidget} action="report_submit" onToken={setTurnstileToken} />
               </CardContent>
               <CardFooter>
-                <Button type="button" className="h-11 w-full md:h-9" disabled={pending || dirty || !accepted} onClick={() => void submit()}>
+                <Button type="button" className="h-11 w-full md:h-9" disabled={pending || dirty || !accepted || Boolean(turnstileSiteKey && !turnstileToken)} onClick={() => void submit()}>
                   <Send aria-hidden="true" />Kirim laporan
                 </Button>
               </CardFooter>
