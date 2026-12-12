@@ -1,6 +1,6 @@
 'use client';
 
-import { Background, Controls, Handle, Position, ReactFlow, useNodesState, useUpdateNodeInternals, type Edge, type Node, type NodeProps } from '@xyflow/react';
+import { Background, ConnectionMode, Controls, Handle, Position, ReactFlow, useNodesState, useUpdateNodeInternals, type Connection, type Edge, type Node, type NodeProps } from '@xyflow/react';
 import { Dialog } from 'radix-ui';
 import { Plus } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
@@ -9,14 +9,20 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
-import { nodeKinds, relationKinds, type Point, type CaseNode } from '@/contracts/cases-v1';
+import { nodeKinds, nodeSides, relationKinds, type Point, type CaseNode, type CaseEdge, type NodeSide } from '@/contracts/cases-v1';
 import { nodeLabels, relationLabels, type Snapshot } from './api';
 import { NodeDetailFields, NodePreview } from './node-details';
 import { SourceField, SourceList, sourceFrom } from './source-fields';
 
 const statusLabels = { proposal: 'Usulan', approved: 'Disetujui', clarification: 'Perlu klarifikasi' };
 export type SaveCase = (path: string, method: string, input: object) => Promise<boolean>;
-type Selection = { type: 'node' | 'edge'; id?: string; from?: string; to?: string };
+type Selection = { type: 'node' | 'edge'; id?: string; connection?: Connection };
+const sides = {
+  top: { position: Position.Top, label: 'atas' },
+  bottom: { position: Position.Bottom, label: 'bawah' },
+  right: { position: Position.Right, label: 'kanan' },
+  left: { position: Position.Left, label: 'kiri' },
+} satisfies Record<NodeSide, { position: Position; label: string }>;
 
 type GraphItem = Pick<CaseNode, 'id' | 'status' | 'position' | 'kind' | 'label' | 'detail'> & Partial<Pick<CaseNode, 'sources'>>;
 type GraphNode = Node<{ item: GraphItem }, 'case'>;
@@ -35,18 +41,19 @@ function CanvasNode({ id, data: { item }, isConnectable }: NodeProps<GraphNode>)
     ? item.sources?.findLast(source => source.kind === 'evidence' || source.kind === 'message')
     : undefined;
   return <>
-    <Handle type="target" isConnectableStart={false} position={Position.Top} isConnectable={isConnectable} role="button" tabIndex={isConnectable ? 0 : -1} onKeyDown={activateHandle} aria-label={'Titik masuk ' + item.label} />
     <span className="block text-xs font-medium text-primary">{nodeLabels[item.kind]}</span>
     <strong className="block text-sm leading-snug">{item.label}</strong>
     <NodePreview detail={item.detail} imageSource={imageSource} />
     <small className="mt-2 block text-xs">{statusLabels[item.status]}</small>
-    <Handle type="source" isConnectableEnd={false} position={Position.Bottom} isConnectable={isConnectable} role="button" tabIndex={isConnectable ? 0 : -1} onKeyDown={activateHandle} aria-label={'Titik keluar ' + item.label} />
+    {nodeSides.map(side => <Handle key={side} id={side} type="source" position={sides[side].position}
+      isConnectable={isConnectable} role="button" tabIndex={isConnectable ? 0 : -1} onKeyDown={activateHandle}
+      aria-label={`Titik ${sides[side].label} ${item.label}`} />)}
   </>;
 }
 const nodeTypes = { case: CanvasNode };
 
 export function Diagram({ snapshot, editable, onMove, onConnect }: {
-  snapshot: { nodes: GraphItem[]; edges: Pick<Snapshot['edges'][number], 'id' | 'status' | 'from' | 'to' | 'kind'>[] }; editable: boolean; onMove(id: string, position: Point): void; onConnect?(from: string, to: string): void;
+  snapshot: { nodes: GraphItem[]; edges: Pick<CaseEdge, 'id' | 'status' | 'from' | 'to' | 'fromSide' | 'toSide' | 'kind'>[] }; editable: boolean; onMove(id: string, position: Point): void; onConnect?(connection: Connection): void;
 }) {
   const [nodes, , onNodesChange] = useNodesState<GraphNode>(snapshot.nodes.map(node => ({
     id: node.id, type: 'case', initialWidth: 210, initialHeight: 80, position: { ...node.position }, data: { item: node },
@@ -54,14 +61,15 @@ export function Diagram({ snapshot, editable, onMove, onConnect }: {
   })));
   const edges: Edge[] = snapshot.edges.map(edge => ({
     id: edge.id, style: { stroke: edge.status === 'approved' ? 'var(--primary)' : 'var(--warning)', strokeDasharray: edge.status === 'approved' ? undefined : '5 4' }, source: edge.from, target: edge.to, label: relationLabels[edge.kind],
+    sourceHandle: edge.fromSide ?? 'bottom', targetHandle: edge.toSide ?? 'top',
     ariaLabel: relationLabels[edge.kind] + ', ' + statusLabels[edge.status], selectable: false,
   }));
 
   return <div className="h-80 rounded-xl border bg-muted/40 sm:h-[29rem]" aria-label="Diagram proposal kasus">
     <ReactFlow nodeTypes={nodeTypes} nodes={nodes} edges={edges} fitView fitViewOptions={{ padding: 0.3, maxZoom: 1.15 }}
-      nodesDraggable={editable} nodesConnectable={editable && !!onConnect} edgesReconnectable={false}
+      connectionMode={ConnectionMode.Loose} nodesDraggable={editable} nodesConnectable={editable && !!onConnect} edgesReconnectable={false}
       isValidConnection={connection => connection.source !== connection.target}
-      onConnect={({source, target}) => { if (editable) onConnect?.(source, target); }} deleteKeyCode={null}
+      onConnect={editable ? onConnect : undefined} deleteKeyCode={null}
       onNodesChange={onNodesChange} onNodeDragStop={(_event, node) => onMove(node.id, node.position)}
       zoomOnScroll={false} panOnScroll={false} colorMode="dark"
       ariaLabelConfig={{ 'controls.ariaLabel': 'Kontrol diagram' }}>
@@ -87,8 +95,8 @@ export function CaseCanvas({ snapshot, editable, locked, save, sourceMessage, cl
   const [diagramReset, setDiagramReset] = useState(0);
   const node = selection?.type === 'node' ? snapshot.nodes.find(item => item.id === selection.id) : undefined;
   const edge = selection?.type === 'edge' ? snapshot.edges.find(item => item.id === selection.id) : undefined;
-  const from = snapshot.nodes.find(item => item.id === (edge?.from ?? selection?.from));
-  const to = snapshot.nodes.find(item => item.id === (edge?.to ?? selection?.to));
+  const from = snapshot.nodes.find(item => item.id === (edge?.from ?? selection?.connection?.source));
+  const to = snapshot.nodes.find(item => item.id === (edge?.to ?? selection?.connection?.target));
   const deletedSelection = selection?.type === 'edge' ? !from || !to : !!selection?.id && !node;
   const saveOperation = (operation: object) => save('/canvas', 'PATCH', { operations: [operation] });
 
@@ -111,7 +119,9 @@ export function CaseCanvas({ snapshot, editable, locked, save, sourceMessage, cl
       ? { kind: form.get('kind'), label: form.get('label'), ...(detail || node?.detail ? { detail } : {}), position: node?.position ?? {
         x: (snapshot.nodes.length % 3) * 270, y: Math.floor(snapshot.nodes.length / 3) * 320,
       } }
-      : { kind: form.get('kind'), from: from?.id, to: to?.id, rationale: form.get('rationale') };
+      : { kind: form.get('kind'), from: from?.id, to: to?.id, rationale: form.get('rationale'),
+        fromSide: edge?.fromSide ?? selection.connection?.sourceHandle ?? undefined,
+        toSide: edge?.toSide ?? selection.connection?.targetHandle ?? undefined };
     const type = selection.type === 'node' ? selection.id ? 'editNode' : 'addNode' : selection.id ? 'editEdge' : 'addEdge';
     const operations = [{ type, ...(selection.id ? { id: selection.id } : {}), value: selection.id ? value : { ...value, sources } }];
     const changes = selection.id && sources.length
@@ -125,14 +135,14 @@ export function CaseCanvas({ snapshot, editable, locked, save, sourceMessage, cl
     <section aria-labelledby="case-graph-heading" className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h2 className="text-lg font-semibold" id="case-graph-heading">Peta hubungan</h2>
-          <p className="text-sm text-muted-foreground">{editable ? 'Seret titik bawah node ke titik atas node tujuan, atau pilih keduanya secara berurutan.' : 'Node dan relasi adalah proposal investigasi.'}</p></div>
+          <p className="text-sm text-muted-foreground">{editable ? 'Seret salah satu titik ke node tujuan. Setiap titik bisa dipakai untuk beberapa relasi.' : 'Node dan relasi adalah proposal investigasi.'}</p></div>
         {editable && <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" onClick={() => setSelection({ type: 'node' })}><Plus aria-hidden="true" /> Node</Button>
 
         </div>}
       </div>
       <Diagram key={snapshot.version + ':' + diagramReset} snapshot={snapshot} editable={editable && !locked}
-        onConnect={(from, to) => setSelection({ type: 'edge', from, to })}
+        onConnect={connection => setSelection({ type: 'edge', connection })}
         onMove={(id, point) => setPosition({ id, point })} />
       {snapshot.nodes.length === 0 && <p className="text-sm text-muted-foreground">Belum ada node. Tambahkan entitas atau kejadian untuk mulai menyusun hubungan.</p>}
       {position && editable && <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
