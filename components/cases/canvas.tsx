@@ -3,7 +3,7 @@
 import { applyNodeChanges, Background, ConnectionMode, Controls, Handle, Position, ReactFlow, useUpdateNodeInternals, type Connection, type Edge, type Node, type NodeProps } from '@xyflow/react';
 import { Dialog } from 'radix-ui';
 import { Plus } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -142,6 +142,7 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
   const [inspectedId, setInspectedId] = useState<string>();
   const [removed, setRemoved] = useState<{ id: string; type: 'node' | 'edge'; version: number }>();
   const deleting = useRef(false);
+  const inspectedDialog = useRef<HTMLDivElement>(null);
   const inspected = snapshot.nodes.find(item => item.id === inspectedId);
   const hidden = removed?.version === snapshot.version ? removed : undefined;
   const visibleNodes = useMemo(() => hidden?.type === 'node'
@@ -169,19 +170,35 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
   const deletedSelection = selection?.type === 'edge' ? !from || !to : !!selection?.id && !node;
   const saveOperation = (operation: object) => save('/canvas', 'PATCH', { operations: [operation] });
 
-  async function remove(type: 'node' | 'edge', id: string) {
+  const remove = useCallback(async (type: 'node' | 'edge', id: string) => {
     if (!editable || locked || deleting.current) return;
     deleting.current = true;
     setRemoved({ id, type, version: snapshot.version });
     setInspectedId(undefined);
     if (type === 'node' && position?.id === id) setPosition(undefined);
     try {
-      const ok = await saveOperation({ type: type === 'node' ? 'deleteNode' : 'deleteEdge', id });
+      const ok = await save('/canvas', 'PATCH', { operations: [{ type: type === 'node' ? 'deleteNode' : 'deleteEdge', id }] });
       if (!ok) setRemoved(undefined);
     } finally {
       deleting.current = false;
     }
-  }
+  }, [editable, locked, position?.id, save, snapshot.version]);
+
+  const inspectedNodeId = inspected?.id;
+  const editorOpen = !!selection;
+  useEffect(() => {
+    if (!inspectedNodeId || !editable || locked || editorOpen) return;
+    function onDelete(event: globalThis.KeyboardEvent) {
+      if (event.defaultPrevented || event.key !== 'Delete' || event.repeat || event.isComposing
+        || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (inspectedNodeId) void remove('node', inspectedNodeId);
+    }
+    window.addEventListener('keydown', onDelete, true);
+    return () => window.removeEventListener('keydown', onDelete, true);
+  }, [editable, editorOpen, inspectedNodeId, locked, remove]);
 
   async function saveSelection(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -258,11 +275,10 @@ export function CaseCanvas({ caseId, snapshot, editable, locked, save, sourceMes
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
           <Dialog.Content aria-describedby={undefined}
             className="fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-xl border bg-card p-5 shadow-xl"
-            onKeyDown={event => {
-              if (event.key !== 'Delete' || event.repeat || !editable || locked) return;
+            tabIndex={-1} onOpenAutoFocus={event => {
               event.preventDefault();
-              void remove('node', inspected.id);
-            }}>
+              inspectedDialog.current?.focus();
+            }} ref={inspectedDialog}>
             <p className="text-xs font-medium text-primary">{nodeLabels[inspected.kind]}</p>
             <Dialog.Title className="break-words text-lg font-semibold">{inspected.label}</Dialog.Title>
             <NodePreview detail={inspected.detail} attachment={inspected.attachment}
