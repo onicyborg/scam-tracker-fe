@@ -52,17 +52,22 @@ function CanvasNode({ id, data: { item }, isConnectable }: NodeProps<GraphNode>)
 }
 const nodeTypes = { case: CanvasNode };
 
-export function Diagram({ snapshot, editable, onMove, onConnect }: {
-  snapshot: { nodes: GraphItem[]; edges: Pick<CaseEdge, 'id' | 'status' | 'from' | 'to' | 'fromSide' | 'toSide' | 'kind'>[] }; editable: boolean; onMove(id: string, position: Point): void; onConnect?(connection: Connection): void;
+export function Diagram({ snapshot, editable, onMove, onConnect, onRemoveEdge }: {
+  snapshot: { nodes: GraphItem[]; edges: Pick<CaseEdge, 'id' | 'status' | 'from' | 'to' | 'fromSide' | 'toSide' | 'kind'>[] }; editable: boolean; onMove(id: string, position: Point): void; onConnect?(connection: Connection): void; onRemoveEdge?(id: string): void;
 }) {
   const [nodes, , onNodesChange] = useNodesState<GraphNode>(snapshot.nodes.map(node => ({
     id: node.id, type: 'case', initialWidth: 210, initialHeight: 80, position: { ...node.position }, data: { item: node },
     className: 'case-graph-node ' + node.status, ariaLabel: nodeLabels[node.kind] + ', ' + node.label + ', ' + statusLabels[node.status],
   })));
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string>();
+  const canRemoveEdge = editable && !!onRemoveEdge;
   const edges: Edge[] = snapshot.edges.map(edge => ({
     id: edge.id, style: { stroke: edge.status === 'approved' ? 'var(--primary)' : 'var(--warning)', strokeDasharray: edge.status === 'approved' ? undefined : '5 4' }, source: edge.from, target: edge.to, label: relationLabels[edge.kind],
     sourceHandle: edge.fromSide ?? 'bottom', targetHandle: edge.toSide ?? 'top',
-    ariaLabel: relationLabels[edge.kind] + ', ' + statusLabels[edge.status], selectable: false,
+    ariaLabel: relationLabels[edge.kind] + ', ' + statusLabels[edge.status],
+    selectable: canRemoveEdge, focusable: canRemoveEdge,
+    selected: canRemoveEdge && selectedEdgeId === edge.id,
+    interactionWidth: 24,
   }));
 
   return <div className="h-80 rounded-xl border bg-muted/40 sm:h-[29rem]" aria-label="Diagram proposal kasus">
@@ -70,6 +75,30 @@ export function Diagram({ snapshot, editable, onMove, onConnect }: {
       connectionMode={ConnectionMode.Loose} nodesDraggable={editable} nodesConnectable={editable && !!onConnect} edgesReconnectable={false}
       isValidConnection={connection => connection.source !== connection.target}
       onConnect={editable ? onConnect : undefined} deleteKeyCode={null}
+      elevateEdgesOnSelect
+      multiSelectionKeyCode={null}
+      onEdgesChange={changes => {
+        setSelectedEdgeId(current => {
+          for (const change of changes) {
+            if (change.type !== 'select') continue;
+            if (change.selected) current = change.id;
+            else if (current === change.id) current = undefined;
+          }
+          return current;
+        });
+      }}
+      onEdgeClick={(event, edge) => {
+        if (!canRemoveEdge) return;
+        setSelectedEdgeId(edge.id);
+        if (event.currentTarget instanceof SVGElement) event.currentTarget.focus();
+      }}
+      onKeyDown={event => {
+        if (!canRemoveEdge || event.key !== 'Delete' || event.repeat || !selectedEdgeId) return;
+        const target = event.target;
+        if (!(target instanceof SVGElement) || target.closest('.react-flow__edge')?.getAttribute('data-id') !== selectedEdgeId) return;
+        event.preventDefault();
+        onRemoveEdge?.(selectedEdgeId);
+      }}
       onNodesChange={onNodesChange} onNodeDragStop={(_event, node) => onMove(node.id, node.position)}
       zoomOnScroll={false} panOnScroll={false} colorMode="dark"
       ariaLabelConfig={{ 'controls.ariaLabel': 'Kontrol diagram' }}>
@@ -135,13 +164,14 @@ export function CaseCanvas({ snapshot, editable, locked, save, sourceMessage, cl
     <section aria-labelledby="case-graph-heading" className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h2 className="text-lg font-semibold" id="case-graph-heading">Peta hubungan</h2>
-          <p className="text-sm text-muted-foreground">{editable ? 'Seret salah satu titik ke node tujuan. Setiap titik bisa dipakai untuk beberapa relasi.' : 'Node dan relasi adalah proposal investigasi.'}</p></div>
+          <p className="text-sm text-muted-foreground">{editable ? 'Seret titik untuk membuat relasi. Klik kabel, lalu tekan Delete untuk menghapusnya.' : 'Node dan relasi adalah proposal investigasi.'}</p></div>
         {editable && <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" onClick={() => setSelection({ type: 'node' })}><Plus aria-hidden="true" /> Node</Button>
 
         </div>}
       </div>
       <Diagram key={snapshot.version + ':' + diagramReset} snapshot={snapshot} editable={editable && !locked}
+        onRemoveEdge={id => void saveOperation({ type: 'deleteEdge', id })}
         onConnect={connection => setSelection({ type: 'edge', connection })}
         onMove={(id, point) => setPosition({ id, point })} />
       {snapshot.nodes.length === 0 && <p className="text-sm text-muted-foreground">Belum ada node. Tambahkan entitas atau kejadian untuk mulai menyusun hubungan.</p>}
@@ -224,9 +254,6 @@ export function CaseCanvas({ snapshot, editable, locked, save, sourceMessage, cl
               </div>}
               {editable && <div className="flex flex-wrap gap-1">
                 <Button size="sm" variant="ghost" onClick={() => setSelection({ type: 'edge', id: item.id })}>Ubah relasi</Button>
-                <Button size="sm" variant="ghost" disabled={locked} onClick={() => {
-                  if (window.confirm('Hapus relasi ini?')) void saveOperation({ type: 'deleteEdge', id: item.id });
-                }}>Hapus relasi</Button>
               </div>}
             </li>;
           })}
