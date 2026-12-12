@@ -13,7 +13,7 @@ export async function forwardAccountRequest(request: NextRequest) {
   }
 
   try {
-    const write = request.method === 'POST' || request.method === 'PATCH' || request.method === 'PUT';
+    const write = request.method !== 'GET' && request.method !== 'HEAD' && request.body !== null;
     const options: RequestInit & { duplex?: 'half' } = {
       method: request.method,
       headers,

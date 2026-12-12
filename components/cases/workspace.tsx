@@ -1,0 +1,247 @@
+'use client';
+
+import Link from 'next/link';
+import { ArrowLeft, CalendarDays, GitBranch, History, LockKeyhole, Users } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { io } from 'socket.io-client';
+import { Button } from '@/components/ui/button';
+import { ReportRequestError } from '@/components/reports/api';
+import { accessLost, caseError, displayDay, roleLabels, runCase, type CaseDetail, type HistoryItem, type Page, type Snapshot } from './api';
+import { CaseCanvas, type SaveCase } from './canvas';
+import { CaseMembers } from './members';
+import { SourceList } from './source-fields';
+import { CaseTimeline } from './timeline';
+
+const tabs = [
+  { id: 'overview', name: 'Ringkasan', icon: LockKeyhole },
+  { id: 'canvas', name: 'Canvas', icon: GitBranch },
+  { id: 'timeline', name: 'Kronologi', icon: CalendarDays },
+  { id: 'members', name: 'Anggota', icon: Users },
+  { id: 'history', name: 'Riwayat', icon: History },
+] as const;
+const actionLabels: Record<string, string> = {
+  created: 'Kasus dibuat', canvas: 'Canvas diperbarui', event_added: 'Kejadian ditambahkan',
+  event_updated: 'Kejadian diubah', event_removed: 'Kejadian dihapus',
+};
+
+export function CaseWorkspace({ id }: { id: string }) {
+  const path = '/' + id;
+  const [tab, setTab] = useState<typeof tabs[number]['id']>('overview');
+  const [detail, setDetail] = useState<CaseDetail>();
+  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [latest, setLatest] = useState(0);
+  const [conflict, setConflict] = useState(false);
+  const [lost, setLost] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const request = useRef(0);
+  const blocked = useRef(false);
+  const ownCommit = useRef(false);
+  const hasLoaded = useRef(false);
+
+  const revokeAccess = useCallback(() => {
+    blocked.current = true;
+    request.current++;
+    setLost(true);
+    setDetail(undefined);
+    setSnapshot(undefined);
+    setNotice('');
+    setError('');
+  }, []);
+
+  const load = useCallback(async (version?: number, signal?: AbortSignal) => {
+    if (blocked.current) return;
+    const sequence = ++request.current;
+    try {
+      const [caseDetail, content] = await Promise.all([
+        runCase<CaseDetail>(path),
+        runCase<Snapshot>(path + '/canvas' + (version ? '?version=' + version : '')),
+      ]);
+      if (sequence !== request.current || signal?.aborted) return;
+      hasLoaded.current = true;
+      setDetail(caseDetail);
+      setSnapshot(content);
+      setLatest(current => Math.max(current, content.currentVersion));
+      setError('');
+      setConflict(false);
+    } catch (error) {
+      if (sequence !== request.current || signal?.aborted) return;
+      if (accessLost(error)) {
+        if (error instanceof ReportRequestError && error.status === 401 && !hasLoaded.current) setError(caseError(error));
+        else revokeAccess();
+      } else setError(caseError(error));
+    }
+  }, [path, revokeAccess]);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    queueMicrotask(() => { if (!abort.signal.aborted) void load(undefined, abort.signal); });
+    return () => abort.abort();
+  }, [load]);
+
+  const active = !!detail;
+  const checkAccess = useCallback(async () => {
+    if (blocked.current) return;
+    try {
+      const info = await runCase<CaseDetail>(path);
+      if (!blocked.current) {
+        setDetail(info);
+        setLatest(current => Math.max(current, info.version));
+      }
+    } catch (error) {
+      if (accessLost(error)) revokeAccess();
+    }
+  }, [path, revokeAccess]);
+
+  useEffect(() => {
+    if (!active || lost) return;
+    const socket = io({ transports: ['websocket'], addTrailingSlash: false, autoConnect: false });
+    socket.on('connect', () => {
+      socket.timeout(4500).emit('case:watch', id, (error: Error | null, reply?: { ok: boolean; version?: number }) => {
+        if (!error && reply?.ok && reply.version) setLatest(current => Math.max(current, reply.version ?? 0));
+        else void checkAccess();
+      });
+    });
+    socket.on('case:version', (event: { caseId: string; version: number }) => {
+      if (event.caseId === id) setLatest(current => Math.max(current, event.version));
+    });
+    socket.on('case:revoked', (event: { caseId: string }) => {
+      if (event.caseId === id) revokeAccess();
+    });
+    socket.connect();
+    const interval = window.setInterval(() => { if (document.visibilityState === 'visible') void checkAccess(); }, 15000);
+    const onFocus = () => { void checkAccess(); };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      socket.disconnect();
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [active, checkAccess, id, lost, revokeAccess]);
+
+  const save: SaveCase = async (suffix, method, data) => {
+    if (!snapshot || blocked.current || ownCommit.current || conflict) return false;
+    ownCommit.current = true;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const result = await runCase<{ version: number }>(path + suffix, method, { ...data, expectedVersion: snapshot.version });
+      setLatest(current => Math.max(current, result.version));
+      await load();
+      if (!blocked.current) setNotice('Perubahan tersimpan.');
+      return !blocked.current;
+    } catch (error) {
+      if (accessLost(error)) { revokeAccess(); return false; }
+      if (error instanceof ReportRequestError && error.status === 409) setConflict(true);
+      setError(caseError(error));
+      return false;
+    } finally {
+      ownCommit.current = false;
+      setBusy(false);
+    }
+  };
+
+  return <div className="min-w-0 space-y-4">
+    <Link href="/kasus" className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"><ArrowLeft aria-hidden="true" className="size-4" /> Kasus saya</Link>
+    {lost ? <section role="alert" className="rounded-xl border bg-card p-5">
+      <h1 className="text-xl font-semibold">Akses kasus tidak tersedia</h1>
+      <p className="mt-1 text-sm text-muted-foreground">Keanggotaan mungkin sudah dicabut atau sesi sudah berakhir.</p>
+    </section> : <>
+      {!detail && !error && <p role="status" className="text-sm text-muted-foreground">Memuat kasus…</p>}
+      {detail && <header className="flex flex-wrap items-end justify-between gap-3 border-b pb-4">
+        <div className="min-w-0">
+          <h1 className="break-words text-3xl font-semibold tracking-tight">{detail.title}</h1>
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+            <LockKeyhole aria-hidden="true" className="size-4" /> Privat · {roleLabels[detail.role]}
+          </p>
+        </div>
+        {snapshot && <span className="rounded-md border bg-card px-2.5 py-1 text-sm tabular-nums">Versi {snapshot.version}</span>}
+      </header>}
+      {detail && <nav aria-label="Bagian kasus" className="flex flex-wrap gap-1 border-b pb-2">
+        {tabs.map(({ id, name, icon: Icon }) => <Button key={id} type="button" size="sm"
+          variant={tab === id ? 'secondary' : 'ghost'} aria-current={tab === id ? 'page' : undefined}
+          onClick={() => { setTab(id); setNotice(''); }}><Icon aria-hidden="true" />{name}</Button>)}
+      </nav>}
+      {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-card p-3 text-sm text-destructive">
+        <span>{error} {error === 'Masuk untuk membuka kasus.' && <Link className="underline" href="/masuk">Masuk</Link>}</span>
+        {conflict && <Button variant="outline" disabled={busy} onClick={() => void load()}>Tinjau versi terbaru</Button>}
+        {!detail && error !== 'Masuk untuk membuka kasus.' && <Button variant="outline" onClick={() => void load()}>Coba lagi</Button>}
+      </div>}
+      {notice && <p role="status" className="text-sm font-medium text-primary">{notice}</p>}
+      {snapshot && latest > snapshot.version && !conflict && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-secondary/50 p-3">
+        <p role="status" className="text-sm">Versi {latest} tersedia. Kamu sedang melihat versi {snapshot.version}.</p>
+        <Button variant="outline" size="sm" disabled={busy} onClick={() => void load()}>Muat versi terbaru</Button>
+      </div>}
+      {detail && snapshot && <>
+        {tab === 'overview' && <CaseOverview detail={detail} snapshot={snapshot} />}
+        {tab === 'canvas' && <CaseCanvas snapshot={snapshot} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion}
+          locked={busy || conflict} save={save} />}
+        {tab === 'timeline' && <CaseTimeline snapshot={snapshot} editable={detail.role !== 'viewer' && snapshot.version === snapshot.currentVersion}
+          locked={busy || conflict} save={save} />}
+        {tab === 'members' && <CaseMembers detail={detail} refresh={checkAccess} />}
+        {tab === 'history' && <CaseHistory key={snapshot.currentVersion} path={path} select={async version => { await load(version); setTab('canvas'); }} />}
+      </>}
+    </>}
+  </div>;
+}
+
+function CaseOverview({ detail, snapshot }: { detail: CaseDetail; snapshot: Snapshot }) {
+  const all = [...snapshot.nodes, ...snapshot.edges, ...snapshot.events];
+  const sources = [...new Map(all.flatMap(item => item.sources).map(source => [JSON.stringify(source), source])).values()];
+  return <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
+    <section className="space-y-4 rounded-xl border bg-card p-5">
+      <h2 className="text-lg font-semibold">Ringkasan kasus</h2>
+      <p className="whitespace-pre-line break-words text-sm">{detail.description || 'Belum ada ringkasan.'}</p>
+      <dl className="grid grid-cols-3 gap-2 border-t pt-3 text-sm">
+        {([['Node', snapshot.nodes.length], ['Relasi', snapshot.edges.length], ['Kejadian', snapshot.events.length]] as const).map(([label, value]) =>
+          <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{value}</dd></div>)}
+      </dl>
+    </section>
+    <section className="space-y-2 rounded-xl border bg-card p-5">
+      <h2 className="text-lg font-semibold">Sumber tertaut</h2>
+      <SourceList sources={sources} restrictedSources={all.reduce((count, item) => count + item.restrictedSources, 0)} />
+    </section>
+  </div>;
+}
+
+function CaseHistory({ path, select }: { path: string; select(version: number): Promise<void> }) {
+  const [items, setItems] = useState<HistoryItem[]>();
+  const [cursor, setCursor] = useState<number | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    runCase<Page<HistoryItem, number>>(path + '/history').then(page => {
+      if (live) { setItems(page.items); setCursor(page.nextCursor); }
+    }).catch(error => { if (live) setError(caseError(error)); });
+    return () => { live = false; };
+  }, [path]);
+  async function more() {
+    if (!cursor) return;
+    setBusy(true);
+    try {
+      const page = await runCase<Page<HistoryItem, number>>(path + '/history?before=' + cursor);
+      setItems(items => [...(items ?? []), ...page.items]);
+      setCursor(page.nextCursor);
+      setError('');
+    } catch (error) { setError(caseError(error)); }
+    finally { setBusy(false); }
+  }
+  return <section className="mx-auto max-w-4xl space-y-3">
+    <h2 className="text-lg font-semibold">Riwayat versi</h2>
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    {!items && !error && <p role="status" className="text-sm text-muted-foreground">Memuat riwayat…</p>}
+    {items && <ol className="divide-y rounded-xl border bg-card">
+      {items.map(item => <li key={item.version} className="flex flex-wrap items-center justify-between gap-2 p-4">
+        <div>
+          <p className="font-medium">Versi {item.version} · {actionLabels[item.action] ?? item.action}</p>
+          <p className="text-sm text-muted-foreground">{displayDay(item.createdAt)}{item.alias ? ' · ' + item.alias : ''}</p>
+        </div>
+        <Button size="sm" variant="outline" onClick={() => void select(item.version)}>Buka versi {item.version}</Button>
+      </li>)}
+    </ol>}
+    {cursor && <Button variant="outline" disabled={busy} onClick={() => void more()}>Muat versi lebih lama</Button>}
+  </section>;
+}
