@@ -1,10 +1,13 @@
+import { hasActiveSession } from '@/lib/account-session';
+import { WorkspaceShell } from '@/components/workspace-shell';
 import { ArrowLeft, LockKeyhole, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BrandLink } from '@/components/brand-link';
 import './account.css';
 
-export default function AccountLayout({ children }: { children: ReactNode }) {
+export default async function AccountLayout({ children }: { children: ReactNode }) {
+  if (await hasActiveSession()) return <WorkspaceShell>{children}</WorkspaceShell>;
   return (
     <div className="account-shell">
       <header className="account-topbar">

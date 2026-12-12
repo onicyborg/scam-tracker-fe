@@ -1,10 +1,13 @@
+import { hasActiveSession } from '@/lib/account-session';
+import { WorkspaceShell } from '@/components/workspace-shell';
 import Link from 'next/link';
 import { Files, FolderOpen, ShieldCheck } from 'lucide-react';
 import { BrandLink } from '@/components/brand-link';
 import { Button } from '@/components/ui/button';
 import './reports.css';
 
-export default function ReportLayout({ children }: { children: React.ReactNode }) {
+export default async function ReportLayout({ children }: { children: React.ReactNode }) {
+  if (await hasActiveSession()) return <WorkspaceShell>{children}</WorkspaceShell>;
   return (
     <div className="reports-shell min-h-svh">
       <header className="border-b border-border bg-card">

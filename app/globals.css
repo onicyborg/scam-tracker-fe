@@ -167,3 +167,9 @@ html, body { overflow-x: clip; }
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-drawer[data-state="open"] { animation: workspace-enter 180ms ease-out; }
+  .workspace-drawer[data-state="closed"] { animation: workspace-enter 140ms ease-in reverse; }
+  @keyframes workspace-enter { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+}
