@@ -27,6 +27,8 @@
 .account-field input:hover { border-color: var(--primary); }
 .account-shell :where(a, button, input, summary):focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .account-field p { color: var(--muted-foreground); font-size: .8rem; margin-block-start: .35rem; }
+.account-field p.account-field-error { color: var(--destructive); font-weight: 600; }
+.account-field input[aria-invalid='true'] { border-color: var(--destructive); }
 .account-submit { width: 100%; }
 .account-nav { display: flex; gap: 0 1rem; flex-wrap: wrap; align-items: center; margin-block-start: 1rem; border-top: 1px solid var(--account-border); padding-block-start: .55rem; font-size: .87rem; }
 .account-nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--primary); font-weight: 620; }
