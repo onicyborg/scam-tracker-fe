@@ -7,6 +7,7 @@ import { sileo } from 'sileo';
 import { Avatar } from '@/components/app/avatar';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
+import { PasswordInput } from '@/components/ui/password-input';
 import { api, errorMessage, useApi } from '@/lib/api';
 import { formatTime, relative } from '@/lib/format';
 import type { Persona, PrivateProfile } from '@/lib/types';
@@ -156,7 +157,7 @@ function IdentityDialog({ user, onClose }: { user?: UserRow; onClose(): void }) 
         <option value="ABUSE_INVESTIGATION">Investigasi penyalahgunaan</option><option value="ACCOUNT_RECOVERY">Pemulihan akun</option></select></div>
       <div className="st-field"><label htmlFor="detail">Konteks (nomor surat, kasus, dsb.)</label><textarea id="detail" name="detail" className="st-textarea !min-h-20" required minLength={10} maxLength={500} /></div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="st-field"><label htmlFor="re-password">Kata sandimu</label><input id="re-password" name="password" type="password" className="st-input" required autoComplete="current-password" /></div>
+        <div className="st-field"><label htmlFor="re-password">Kata sandimu</label><PasswordInput id="re-password" name="password" className="st-input" required autoComplete="current-password" /></div>
         <div className="st-field"><label htmlFor="re-totp">Kode autentikator</label><input id="re-totp" name="totp" className="st-input" required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" /></div>
       </div>
       {error && <p role="alert" className="st-error">{error}</p>}

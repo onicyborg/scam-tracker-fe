@@ -6,6 +6,7 @@ import { BadgeCheck, Check, Dices, Eye, EyeOff, KeyRound, LogOut, Mail, MessageC
 import { sileo } from 'sileo';
 import { Avatar, avatarPalette } from '@/components/app/avatar';
 import { Button } from '@/components/ui/button';
+import { PasswordInput } from '@/components/ui/password-input';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import type { Me, PrivateProfile, SignedIn } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -203,7 +204,7 @@ function Security({ me }: { me: SignedIn }) {
         <p className="security-panel-intro">Email saat ini: {me.email}. Konfirmasi dari alamat email baru.</p>
         <form className="space-y-3" onSubmit={changeEmail}>
           <div className="st-field"><label htmlFor="new-email">Email baru</label><input id="new-email" name="email" type="email" className="st-input" required maxLength={254} /></div>
-          <div className="st-field"><label htmlFor="current-password">Kata sandi saat ini</label><input id="current-password" name="password" type="password" className="st-input" autoComplete="current-password" required maxLength={128} /></div>
+          <div className="st-field"><label htmlFor="current-password">Kata sandi saat ini</label><PasswordInput id="current-password" name="password" className="st-input" autoComplete="current-password" required maxLength={128} /></div>
           {error && <p role="alert" className="st-error">{error}</p>}
           <Button type="submit" disabled={pending}><KeyRound className="size-4" /> Kirim tautan konfirmasi</Button>
         </form>
