@@ -30,7 +30,14 @@ export function AccountForm({ mode, token }: { mode: keyof typeof forms; token?:
   const form = forms[mode];
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  // Once a mismatch was reported, re-check on every keystroke so the message clears as soon as both match.
   const [mismatch, setMismatch] = useState(false);
+  const [confirmChecked, setConfirmChecked] = useState(false);
+  function recheck(form: HTMLFormElement | null) {
+    if (!form || !confirmChecked) return;
+    const value = (name: string) => (form.elements.namedItem(name) as HTMLInputElement | null)?.value ?? '';
+    setMismatch(value('confirmPassword') !== (value('password') || value('newPassword')));
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,6 +47,7 @@ export function AccountForm({ mode, token }: { mode: keyof typeof forms; token?:
     if ('confirmPassword' in data) {
       if (data.confirmPassword !== (data.password ?? data.newPassword)) {
         setMismatch(true);
+        setConfirmChecked(true);
         event.currentTarget.querySelector<HTMLInputElement>('#confirmPassword')?.focus();
         return;
       }
@@ -90,7 +98,7 @@ export function AccountForm({ mode, token }: { mode: keyof typeof forms; token?:
                 maxLength={isPassword ? 128 : name === 'name' ? 30 : 254}
                 hint={isPassword && mode !== 'login' && !isConfirm ? 'Minimal 12 karakter.' : undefined}
                 error={isConfirm && mismatch ? 'Kata sandi tidak sama. Ketik ulang kata sandi yang sama.' : undefined}
-                onChange={isConfirm || isPassword ? () => setMismatch(false) : undefined}
+                onChange={isConfirm || isPassword ? event => recheck(event.currentTarget.form) : undefined}
               />
             );
           })}

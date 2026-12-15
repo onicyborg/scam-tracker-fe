@@ -62,14 +62,15 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
   const [attachment, setAttachment] = useState<{ id: string; name: string } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [pending, setPending] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [serverErrors, setErrors] = useState<Record<string, string>>({});
+  const [tried, setTried] = useState(false);
   const [formError, setFormError] = useState('');
 
   useEffect(() => { void loadReference().then(setReference).catch(() => undefined); }, []);
   useEffect(() => {
     if (!open) return;
     setParent(parentId ?? ''); setKind(''); setProvider(''); setValue(''); setDistrictCode(''); setRelation('');
-    setNote(source?.text.slice(0, 1000) ?? ''); setErrors({}); setFormError('');
+    setNote(source?.text.slice(0, 1000) ?? ''); setErrors({}); setFormError(''); setTried(false);
     setAttachment(source?.attachmentId ? { id: source.attachmentId, name: 'Lampiran dari pesan' } : null);
   }, [open, parentId, source]);
 
@@ -88,14 +89,22 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
     } finally { setUploading(false); }
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  function rules() {
     const local: Record<string, string> = {};
     if (!parent) local.parentId = 'Pilih informasi yang terkait.';
     if (!kind) local.kind = 'Pilih jenis informasi.';
     if (relation.trim().length < 3) local.relation = 'Jelaskan hubungannya.';
-    setErrors(local);
-    if (Object.keys(local).length) return;
+    return local;
+  }
+  // After the first submit the local rules re-run on every change; a server error disappears once its field is edited.
+  const errors: Record<string, string> = { ...serverErrors, ...(tried ? rules() : {}) };
+  const edited = (key: string) => setErrors(current => key in current ? Object.fromEntries(Object.entries(current).filter(([k]) => k !== key)) : current);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setTried(true);
+    if (Object.keys(rules()).length) return;
+    setErrors(current => (current.attachmentId ? { attachmentId: current.attachmentId } : {}) as Record<string, string>);
     setPending(true); setFormError('');
     try {
       const result = await api<{ status: string }>(`/reports/${code}/intel`, { body: {
@@ -116,7 +125,7 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
       <form onSubmit={submit} className="space-y-5">
         <div className="st-field">
           <label htmlFor="info-parent">1. Terhubung ke informasi mana?</label>
-          <select id="info-parent" className="st-select" value={parent} aria-invalid={!!errors.parentId} onChange={event => setParent(event.target.value)}>
+          <select id="info-parent" className="st-select" value={parent} aria-invalid={!!errors.parentId} onChange={event => { setParent(event.target.value); edited('parentId'); }}>
             <option value="">Pilih informasi induk…</option>
             {parents.map(item => <option key={item.id} value={item.id}>{(item.status === 'PROPOSED' ? '[Usulan] ' : '') + itemTitle(item)}</option>)}
           </select>
@@ -131,7 +140,7 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
               const Icon = meta?.icon ?? Info;
               return <label key={option.code} className={cn('flex min-h-[4.5rem] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border p-2 text-center text-xs font-medium transition-colors motion-reduce:transition-none has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary',
                 kind === option.code ? 'border-primary bg-accent text-foreground' : 'text-muted-foreground hover:border-input hover:text-foreground')}>
-                <input type="radio" name="kind" className="sr-only" checked={kind === option.code} onChange={() => { setKind(option.code); setProvider(''); setValue(''); }} />
+                <input type="radio" name="kind" className="sr-only" checked={kind === option.code} onChange={() => { setKind(option.code); setProvider(''); setValue(''); ['kind', 'provider', 'value', 'districtCode'].forEach(edited); }} />
                 <Icon className="size-5" style={{ color: meta?.color }} aria-hidden="true" />{option.label}
               </label>;
             })}
@@ -142,7 +151,7 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
         {kind && <div className="grid gap-4 sm:grid-cols-2">
           {providers && <div className="st-field">
             <label htmlFor="info-provider">{kind === 'SOCIAL' ? 'Platform' : kind === 'BANK' ? 'Bank' : 'E-wallet'}</label>
-            <select id="info-provider" className="st-select" value={provider} aria-invalid={!!errors.provider} onChange={event => setProvider(event.target.value)}>
+            <select id="info-provider" className="st-select" value={provider} aria-invalid={!!errors.provider} onChange={event => { setProvider(event.target.value); edited('provider'); }}>
               <option value="">Pilih…</option>
               {providers.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
             </select>
@@ -150,12 +159,12 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
           </div>}
           {kind === 'LOCATION' ? <div className="st-field sm:col-span-2">
             <label htmlFor="info-district">Kota / kabupaten</label>
-            <DistrictPicker id="info-district" value={districtCode} onChange={setDistrictCode} invalid={!!errors.districtCode} />
+            <DistrictPicker id="info-district" value={districtCode} onChange={code => { setDistrictCode(code); edited('districtCode'); }} invalid={!!errors.districtCode} />
             {errors.districtCode && <p className="st-error">{errors.districtCode}</p>}
           </div> : <div className={cn('st-field', !providers && 'sm:col-span-2')}>
             <label htmlFor="info-value">{valueLabel[kind]}</label>
             <input id="info-value" className="st-input" value={value} aria-invalid={!!errors.value} maxLength={kind === 'QRIS' ? 1024 : 120}
-              onChange={event => setValue(event.target.value)} autoComplete="off" />
+              onChange={event => { setValue(event.target.value); edited('value'); }} autoComplete="off" />
             {errors.value && <p className="st-error">{errors.value}</p>}
           </div>}
           {kind === 'EVIDENCE' && <div className="st-field sm:col-span-2">
@@ -170,9 +179,9 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
         </div>}
         {kind && <div className="st-field">
           <label htmlFor="info-relation">3. Apa hubungannya dengan informasi induk?</label>
-          <input id="info-relation" className="st-input" value={relation} aria-invalid={!!errors.relation} maxLength={160} onChange={event => setRelation(event.target.value)}
+          <input id="info-relation" className="st-input" value={relation} aria-invalid={!!errors.relation} maxLength={160} onChange={event => { setRelation(event.target.value); edited('relation'); }}
             placeholder="contoh: Dana dari rekening dipindahkan ke sini" />
-          <div className="flex flex-wrap gap-1.5">{kindMeta[kind]?.relations.map(text => <button key={text} type="button" className="st-chip hover:border-primary" onClick={() => setRelation(text)}>{text}</button>)}</div>
+          <div className="flex flex-wrap gap-1.5">{kindMeta[kind]?.relations.map(text => <button key={text} type="button" className="st-chip hover:border-primary" onClick={() => { setRelation(text); edited('relation'); }}>{text}</button>)}</div>
           {errors.relation && <p className="st-error">{errors.relation}</p>}
         </div>}
         {kind && <div className="st-field">

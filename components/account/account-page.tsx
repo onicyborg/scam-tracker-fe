@@ -110,7 +110,11 @@ function ProfileForm({ profile, onChange }: { profile: PrivateProfile | null; on
   const [form, setForm] = useState({ fullName: profile?.fullName ?? '', birthDate: profile?.birthDate ?? '', gender: profile?.gender ?? '', city: profile?.city ?? '', occupation: profile?.occupation ?? '', about: profile?.about ?? '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
-  const set = (key: keyof typeof form, value: string) => setForm(current => ({ ...current, [key]: value }));
+  const set = (key: keyof typeof form, value: string) => {
+    setForm(current => ({ ...current, [key]: value }));
+    // A server error belongs to the value that was sent; editing the field clears it.
+    setErrors(current => key in current ? Object.fromEntries(Object.entries(current).filter(([k]) => k !== key)) : current);
+  };
   async function save(event: FormEvent) {
     event.preventDefault(); setPending(true); setErrors({});
     try { await api('/me/profile', { method: 'PUT', body: { ...form, city: form.city || null, occupation: form.occupation || null, about: form.about || null } });
@@ -164,7 +168,7 @@ function PersonaEditor({ me, onChange }: { me: SignedIn; onChange(): void }) {
       <form onSubmit={save} className="st-card space-y-5 p-5">
         <div className="st-field"><label htmlFor="alias">Alias publik</label>
           <div className="flex items-center"><span className="grid h-11 place-items-center rounded-l-lg border border-r-0 bg-muted px-3 text-muted-foreground">@</span>
-            <input id="alias" className="st-input !rounded-l-none" value={alias} maxLength={30} pattern="[a-z0-9][a-z0-9_\-]{2,29}" onChange={e => setAlias(e.target.value.toLowerCase())} /></div>
+            <input id="alias" className="st-input !rounded-l-none" value={alias} maxLength={30} pattern="[a-z0-9][a-z0-9_\-]{2,29}" aria-invalid={!!error} onChange={e => { setAlias(e.target.value.toLowerCase()); setError(''); }} /></div>
           <p className="st-hint">3–30 karakter: huruf kecil, angka, tanda minus, atau garis bawah. Jangan gunakan nama asli.</p></div>
         <div className="st-field"><span className="st-label">Pola avatar</span>
           <div className="flex items-center gap-3"><Avatar persona={{ alias, avatarSeed: seed, avatarColor: color }} size={64} className="rounded-xl" />

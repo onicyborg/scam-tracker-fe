@@ -50,3 +50,7 @@
 .st-info-node.is-rejected { opacity: .55; border-style: dotted; }
 .st-info-node.is-selected { outline: 2px solid var(--primary); outline-offset: 3px; }
 .st-info-node .react-flow__handle { width: 7px; height: 7px; border: 0; background: var(--kind); }
+
+/* A field that was checked and now passes: soft teal border instead of the error state. */
+.st-field[data-valid] :is(.st-input, .st-select, .st-textarea) { border-color: color-mix(in oklch, var(--primary), transparent 45%); }
+.st-field[data-valid] :is(.st-input, .st-select, .st-textarea):focus-visible { border-color: transparent; }

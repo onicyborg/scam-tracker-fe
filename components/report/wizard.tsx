@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { subYears } from 'date-fns';
-import { ArrowLeft, ArrowRight, Check, CircleAlert, FileText, Loader2, Plus, ShieldCheck, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CircleAlert, CircleCheck, FileText, Loader2, Plus, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { sileo } from 'sileo';
 import { loadReference } from '@/components/app/checker';
 import { Button } from '@/components/ui/button';
@@ -32,7 +32,10 @@ export function ReportWizard() {
   const [evidence, setEvidence] = useState<Evidence[]>([]);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [agreePrivacy, setAgreePrivacy] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  // Rules run live for every step the user already tried to leave; server errors stay until their field is edited.
+  const [checked, setChecked] = useState<number[]>([]);
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
+  const [agreeTried, setAgreeTried] = useState(false);
   const [pending, setPending] = useState(false);
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [districtName, setDistrictName] = useState('');
@@ -42,10 +45,15 @@ export function ReportWizard() {
   useEffect(() => { localStorage.setItem(storageKey, JSON.stringify(draft)); }, [draft]);
   useEffect(() => { if (draft.districtCode) void loadDistricts().then(list => setDistrictName(list.find(d => d.code === draft.districtCode)?.name ?? '')); else setDistrictName(''); }, [draft.districtCode]);
 
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft(current => ({ ...current, [key]: value }));
-  const setTarget = (index: number, patch: Partial<Target>) => set('targets', draft.targets.map((t, i) => i === index ? { ...t, ...patch } : t));
+  const forget = (match: (key: string) => boolean) => setServerErrors(current =>
+    Object.keys(current).some(match) ? Object.fromEntries(Object.entries(current).filter(([key]) => !match(key))) : current);
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => { setDraft(current => ({ ...current, [key]: value })); forget(k => k === key || (key === 'targets' && k.startsWith('targets'))); };
+  const setTarget = (index: number, patch: Partial<Target>) => {
+    setDraft(current => ({ ...current, targets: current.targets.map((t, i) => i === index ? { ...t, ...patch } : t) }));
+    forget(k => k.startsWith(`targets.${index}.`));
+  };
 
-  function validate(index: number) {
+  function rules(index: number) {
     const next: Record<string, string> = {};
     if (index === 0) {
       if (draft.title.trim().length < 8) next.title = 'Judul minimal 8 karakter, misalnya “Penjual ponsel fiktif di marketplace”.';
@@ -61,15 +69,24 @@ export function ReportWizard() {
       if (!evidence.some(e => e.status === 'CLEAN')) next.attachmentIds = 'Lampirkan minimal satu bukti yang lolos pemeriksaan.';
       if (evidence.some(e => e.status === 'UPLOADING' || e.status === 'PENDING')) next.attachmentIds = 'Tunggu sampai semua bukti selesai diperiksa.';
     }
-    setErrors(next);
-    return !Object.keys(next).length;
+    return next;
   }
+  function validate(index: number) {
+    setChecked(current => current.includes(index) ? current : [...current, index]);
+    return !Object.keys(rules(index)).length;
+  }
+  const live = checked.includes(step) ? rules(step) : {};
+  const errors: Record<string, string> = { ...serverErrors, ...live };
+  if (agreeTried && (!agreeTerms || !agreePrivacy)) errors.agree = 'Centang kedua persetujuan untuk menerbitkan laporan.';
+  /** A required field the user was already checked on and that now passes. */
+  const valid = (key: string, filled = true) => checked.includes(step) && filled && !errors[key];
   function go(next: number) { if (next < step || validate(step)) { setStep(next); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
 
   async function addFiles(files: FileList) {
     for (const file of Array.from(files).slice(0, 10 - evidence.length)) {
       const key = crypto.randomUUID();
       setEvidence(current => [...current, { key, name: file.name, size: file.size, status: 'UPLOADING' }]);
+      forget(k => k === 'attachmentIds');
       try {
         const result = await uploadFile(file, 'EVIDENCE');
         setEvidence(current => current.map(e => e.key === key ? { ...e, id: result.id, status: result.status, note: result.note } : e));
@@ -80,8 +97,9 @@ export function ReportWizard() {
   }
 
   async function submit() {
-    if (!agreeTerms || !agreePrivacy) { setErrors({ agree: 'Centang kedua persetujuan untuk menerbitkan laporan.' }); return; }
-    setPending(true); setErrors({});
+    setAgreeTried(true);
+    if (!agreeTerms || !agreePrivacy) return;
+    setPending(true); setServerErrors({});
     try {
       const result = await api<{ code: string }>('/reports', { headers: { 'Idempotency-Key': idempotencyKey }, body: {
         title: draft.title.trim(), category: draft.category, story: draft.story.trim(), incidentDate: draft.incidentDate || null,
@@ -94,7 +112,7 @@ export function ReportWizard() {
       router.push('/laporan/' + result.code + '?tab=canvas');
     } catch (cause) {
       if (cause instanceof ApiError && Object.keys(cause.fieldErrors).length) {
-        setErrors(cause.fieldErrors);
+        setServerErrors(cause.fieldErrors);
         const first = Object.keys(cause.fieldErrors)[0];
         setStep(first.startsWith('targets') ? 1 : first === 'attachmentIds' ? 2 : first.startsWith('agree') ? 3 : 0);
       }
@@ -120,16 +138,16 @@ export function ReportWizard() {
       <section className="st-card min-w-0 p-5 sm:p-7">
         {step === 0 && <div className="space-y-5">
           <StepTitle n={1} title="Ceritakan kejadiannya" hint="Tulis faktual dan apa adanya. Hindari tuduhan tanpa bukti dan jangan cantumkan data pribadi orang yang tidak terkait." />
-          <Field id="title" label="Judul laporan" error={errors.title}>
+          <Field id="title" label="Judul laporan" error={errors.title} valid={valid('title')}>
             <input id="title" className="st-input" maxLength={120} value={draft.title} aria-invalid={!!errors.title} onChange={e => set('title', e.target.value)} placeholder="contoh: Penjual ponsel fiktif di marketplace" />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="category" label="Kategori" error={errors.category}>
+            <Field id="category" label="Kategori" error={errors.category} valid={valid('category')}>
               <select id="category" className="st-select" value={draft.category} aria-invalid={!!errors.category} onChange={e => set('category', e.target.value)}>
                 <option value="">Pilih kategori…</option>{reference?.categories.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
               </select>
             </Field>
-            <Field id="incidentDate" label="Tanggal kejadian (opsional)" error={errors.incidentDate}>
+            <Field id="incidentDate" label="Tanggal kejadian (opsional)" error={errors.incidentDate} valid={valid('incidentDate', !!draft.incidentDate)}>
               <DatePicker id="incidentDate" value={draft.incidentDate} onChange={value => set('incidentDate', value)} max={new Date()}
                 min={subYears(new Date(), 20)} yearNavigation invalid={!!errors.incidentDate} placeholder="Pilih tanggal kejadian" />
             </Field>
@@ -140,7 +158,8 @@ export function ReportWizard() {
               <DistrictPicker id="district" value={draft.districtCode} onChange={code => set('districtCode', code)} />
             </Field>
           </div>
-          <Field id="story" label="Kronologi" error={errors.story} hint={`${draft.story.trim().length}/5000 · Apa yang ditawarkan, bagaimana kamu dihubungi, berapa yang ditransfer, dan apa yang terjadi setelahnya.`}>
+          <Field id="story" label="Kronologi" error={errors.story} valid={valid('story')}
+            hint={`${draft.story.trim().length}/5000${draft.story.trim().length < 40 ? ' · minimal 40 karakter' : ''} · Apa yang ditawarkan, bagaimana kamu dihubungi, berapa yang ditransfer, dan apa yang terjadi setelahnya.`}>
             <textarea id="story" className="st-textarea min-h-44" maxLength={5000} value={draft.story} aria-invalid={!!errors.story} onChange={e => set('story', e.target.value)} />
           </Field>
         </div>}
@@ -158,12 +177,12 @@ export function ReportWizard() {
                   className={cn('st-chip !min-h-9 !px-3', target.kind === kind && '!border-primary !bg-accent text-foreground')}><meta.icon className="size-3.5" style={{ color: meta.color }} />{meta.label}</button>; })}
               </div>
               <div className={cn('mt-3 grid gap-3', providers && 'sm:grid-cols-2')}>
-                {providers && <Field id={`t${index}p`} label={target.kind === 'SOCIAL' ? 'Platform' : target.kind === 'BANK' ? 'Bank' : 'E-wallet'} error={errors[`targets.${index}.provider`]}>
-                  <select id={`t${index}p`} className="st-select" value={target.provider} onChange={e => setTarget(index, { provider: e.target.value })}>
+                {providers && <Field id={`t${index}p`} label={target.kind === 'SOCIAL' ? 'Platform' : target.kind === 'BANK' ? 'Bank' : 'E-wallet'} error={errors[`targets.${index}.provider`]} valid={valid(`targets.${index}.provider`)}>
+                  <select id={`t${index}p`} className="st-select" value={target.provider} aria-invalid={!!errors[`targets.${index}.provider`]} onChange={e => setTarget(index, { provider: e.target.value })}>
                     <option value="">Pilih…</option>{providers.map(p => <option key={p.code} value={p.code}>{p.label}</option>)}</select>
                 </Field>}
-                <Field id={`t${index}v`} label={valueLabel[target.kind]} error={errors[`targets.${index}.value`]} hint={target.kind === 'QRIS' ? 'Tempel teks hasil pindai QRIS. Kamu bisa memindainya lewat halaman Cek tujuan.' : undefined}>
-                  <input id={`t${index}v`} className="st-input font-mono" value={target.value} autoComplete="off" maxLength={target.kind === 'QRIS' ? 1024 : 120} onChange={e => setTarget(index, { value: e.target.value })} />
+                <Field id={`t${index}v`} label={valueLabel[target.kind]} error={errors[`targets.${index}.value`]} valid={valid(`targets.${index}.value`)} hint={target.kind === 'QRIS' ? 'Tempel teks hasil pindai QRIS. Kamu bisa memindainya lewat halaman Cek tujuan.' : undefined}>
+                  <input id={`t${index}v`} className="st-input font-mono" value={target.value} aria-invalid={!!errors[`targets.${index}.value`]} autoComplete="off" maxLength={target.kind === 'QRIS' ? 1024 : 120} onChange={e => setTarget(index, { value: e.target.value })} />
                 </Field>
               </div>
             </div>;
@@ -183,7 +202,7 @@ export function ReportWizard() {
             {file.status === 'CLEAN' ? <Check className="size-5 text-primary" /> : file.status === 'REJECTED' ? <CircleAlert className="size-5 text-destructive" /> : <Loader2 className="size-5 animate-spin text-muted-foreground motion-reduce:animate-none" />}
             <span className="min-w-0 flex-1"><span className="block truncate font-medium">{file.name}</span>
               <span className="text-xs text-muted-foreground">{fileSize(file.size)} · {file.status === 'CLEAN' ? 'Lolos pemeriksaan' : file.status === 'REJECTED' ? file.note ?? 'Ditolak' : 'Memeriksa keamanan…'}</span></span>
-            <Button size="icon-sm" variant="ghost" aria-label={'Hapus ' + file.name} onClick={() => setEvidence(list => list.filter(e => e.key !== file.key))}><Trash2 /></Button>
+            <Button size="icon-sm" variant="ghost" aria-label={'Hapus ' + file.name} onClick={() => { setEvidence(list => list.filter(e => e.key !== file.key)); forget(k => k === 'attachmentIds'); }}><Trash2 /></Button>
           </li>)}</ul>
         </div>}
 
@@ -219,6 +238,12 @@ export function ReportWizard() {
 function StepTitle({ n, title, hint }: { n: number; title: string; hint: string }) {
   return <div><p className="font-mono text-xs uppercase tracking-[0.14em] text-primary">Langkah {n} dari 4</p><h2 className="mt-1 text-xl font-semibold">{title}</h2><p className="mt-1 text-sm leading-relaxed text-muted-foreground">{hint}</p></div>;
 }
-function Field({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: ReactNode }) {
-  return <div className="st-field"><label htmlFor={id}>{label}</label>{children}{hint && !error && <p className="st-hint">{hint}</p>}{error && <p className="st-error">{error}</p>}</div>;
+function Field({ id, label, hint, error, valid, children }: { id: string; label: string; hint?: string; error?: string; valid?: boolean; children: ReactNode }) {
+  return <div className="st-field" data-valid={valid && !error ? '' : undefined}>
+    <label htmlFor={id} className="flex items-center gap-1.5">{label}
+      {valid && !error && <CircleCheck className="size-3.5 text-primary" aria-label="Sudah sesuai" />}</label>
+    {children}
+    {hint && !error && <p className="st-hint">{hint}</p>}
+    {error && <p className="st-error" id={id + '-error'} role="alert">{error}</p>}
+  </div>;
 }
