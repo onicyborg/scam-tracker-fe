@@ -1,6 +1,6 @@
 /* Hallmark: form controls for the public checker. */
 .checker-fields { display: grid; gap: .45rem; min-width: 0; }
-.checker-fields label:not(.checker-file) { font-size: .85rem; font-weight: 650; }
+.checker-fields label { font-size: .85rem; font-weight: 650; }
 .checker-fields input:not([type=file], [type=radio]), .checker-fields select, .checker-fields textarea {
   width: 100%; min-width: 0; min-height: 44px; padding: .45rem .65rem;
   border: 1px solid var(--input); border-radius: 8px; background: var(--card); color: var(--foreground); font-size: 1rem;
@@ -8,17 +8,65 @@
 .checker-fields label:not(:first-child) { margin-block-start: .2rem; }
 .checker-fields textarea { resize: vertical; }
 .checker-fields button { min-height: 44px; white-space: normal; }
-.checker-qr-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.checker-file {
-  position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: .45rem .6rem;
-  border: 1px solid var(--border); border-radius: 8px; font-size: .875rem; font-weight: 600; cursor: pointer;
-}
-.checker-file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
-.checker-file:focus-within { outline: 2px solid var(--brand-amber); outline-offset: 3px; }
-.checker-camera { width: 100%; max-height: 18rem; border-radius: 8px; background: var(--brand-navy); }
-.checker-camera[hidden] { display: none; }
 .checker-candidates { display: grid; gap: .3rem; }
 .checker-candidates label { display: flex; align-items: center; gap: .55rem; min-height: 44px; }
 .checker-error { color: var(--destructive); font-size: .87rem; }
 .checker-retry { color: var(--primary); min-height: 44px; text-decoration: underline; }
 .checker-submit:disabled { background: var(--muted); color: var(--muted-foreground); cursor: default; }
+
+/* QRIS input: dropzone, camera viewfinder, paste fallback. Functional motion only, under 200ms except the scan line. */
+.qr-input { display: grid; gap: .75rem; min-width: 0; }
+.qr-dropzone { position: relative; border-radius: 14px; transition: background-color 150ms, box-shadow 150ms, transform 150ms, border-color 150ms; border: 1.5px dashed color-mix(in oklab, var(--primary) 45%, var(--border)); background: color-mix(in oklab, var(--accent) 22%, var(--card)); }
+.qr-dropzone:hover { border-color: var(--primary); background: color-mix(in oklab, var(--accent) 38%, var(--card)); }
+.qr-dropzone.is-dragging { border-style: solid; border-color: var(--primary); background: color-mix(in oklab, var(--accent) 60%, var(--card));
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 18%, transparent), 0 18px 40px -18px color-mix(in oklab, var(--primary) 55%, transparent); transform: scale(1.01); }
+.qr-dropzone.has-preview { border-style: solid; }
+.qr-dropzone.has-error { border-color: color-mix(in oklab, var(--destructive) 60%, var(--border)); }
+.qr-drop-button { display: grid; justify-items: center; gap: .35rem; width: 100%; padding: 1.6rem 1rem; border-radius: 12px; text-align: center; cursor: pointer; }
+.qr-drop-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.qr-drop-icon { position: relative; display: grid; place-items: center; width: 3.25rem; height: 3.25rem; margin-bottom: .35rem; border-radius: 14px;
+  background: color-mix(in oklab, var(--primary) 16%, transparent); color: var(--primary); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 35%, transparent); transition: transform 150ms; }
+.qr-dropzone:hover .qr-drop-icon, .qr-dropzone.is-dragging .qr-drop-icon { transform: translateY(-3px); }
+.qr-drop-title { font-weight: 650; font-size: 1rem; }
+.qr-drop-sub { font-size: .88rem; color: var(--muted-foreground); }
+.qr-drop-sub u { color: var(--primary); text-underline-offset: 3px; }
+.qr-drop-meta { font-size: .75rem; color: var(--muted-foreground); opacity: .85; }
+.qr-preview { display: flex; align-items: center; gap: .75rem; padding: .75rem; }
+.qr-preview img { width: 4rem; height: 4rem; flex-shrink: 0; object-fit: cover; border-radius: 10px; background: #fff; border: 1px solid var(--border); }
+.qr-preview-name { font-size: .88rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qr-state { display: flex; align-items: center; gap: .35rem; margin-top: .2rem; font-size: .8rem; color: var(--muted-foreground); }
+.qr-state.is-ok { color: var(--primary); font-weight: 600; }
+.qr-input .qr-preview-action { display: grid; place-items: center; width: 2.25rem; min-height: 2.25rem; height: 2.25rem; flex-shrink: 0; border-radius: 8px; color: var(--muted-foreground); }
+.qr-preview-action:hover { background: var(--muted); color: var(--foreground); }
+.qr-divider { display: flex; align-items: center; gap: .75rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .12em; color: var(--muted-foreground); }
+.qr-divider::before, .qr-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.qr-camera-button { display: flex; align-items: center; gap: .85rem; width: 100%; padding: .75rem .9rem; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--card); transition: border-color 150ms, background-color 150ms; }
+.qr-camera-button:hover { border-color: color-mix(in oklab, var(--primary) 55%, var(--border)); background: color-mix(in oklab, var(--accent) 30%, var(--card)); }
+.qr-camera-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.qr-camera-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex-shrink: 0; border-radius: 10px; background: var(--primary); color: var(--primary-foreground); }
+.qr-viewfinder { position: relative; overflow: hidden; width: 100%; height: min(22rem, 75vw); border-radius: 14px; background: #02070b; }
+.qr-viewfinder video { width: 100%; height: 100%; object-fit: cover; }
+.qr-corners { position: absolute; inset: 14% 22%; pointer-events: none; }
+.qr-corners i { position: absolute; width: 22%; height: 22%; border-color: var(--primary); border-style: solid; border-width: 0; filter: drop-shadow(0 0 6px color-mix(in oklab, var(--primary) 70%, transparent)); }
+.qr-corners i:nth-child(1) { top: 0; left: 0; border-top-width: 3px; border-left-width: 3px; border-top-left-radius: 10px; }
+.qr-corners i:nth-child(2) { top: 0; right: 0; border-top-width: 3px; border-right-width: 3px; border-top-right-radius: 10px; }
+.qr-corners i:nth-child(3) { bottom: 0; left: 0; border-bottom-width: 3px; border-left-width: 3px; border-bottom-left-radius: 10px; }
+.qr-corners i:nth-child(4) { bottom: 0; right: 0; border-bottom-width: 3px; border-right-width: 3px; border-bottom-right-radius: 10px; }
+.qr-scanline { position: absolute; left: 24%; right: 24%; top: 16%; height: 2px; border-radius: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent); box-shadow: 0 0 12px var(--primary); animation: qr-scan 2.2s ease-in-out infinite alternate; }
+@keyframes qr-scan { to { top: 84%; } }
+.qr-viewfinder-hint { position: absolute; left: 50%; bottom: .75rem; transform: translateX(-50%); padding: .3rem .7rem; border-radius: 999px; font-size: .78rem; white-space: nowrap;
+  background: rgb(0 0 0 / .6); color: #fff; backdrop-filter: blur(6px); }
+.qr-input .qr-viewfinder-close { position: absolute; top: .6rem; right: .6rem; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; min-height: 2.5rem; border-radius: 999px;
+  background: rgb(0 0 0 / .55); color: #fff; backdrop-filter: blur(6px); }
+.qr-viewfinder-close:hover { background: rgb(0 0 0 / .75); }
+.qr-paste-toggle { display: inline-flex; align-items: center; gap: .4rem; font-size: .82rem; color: var(--muted-foreground); }
+.qr-input .qr-paste-toggle { min-height: 2rem; }
+.qr-paste-toggle:hover, .qr-paste-toggle[aria-expanded='true'] { color: var(--foreground); }
+.qr-paste textarea { width: 100%; margin-top: .4rem; min-height: 44px; padding: .45rem .65rem; border: 1px solid var(--input); border-radius: 8px; background: var(--card); font-family: var(--font-mono, monospace); font-size: .85rem; resize: vertical; }
+@media (prefers-reduced-motion: reduce) {
+  .qr-dropzone, .qr-drop-icon, .qr-camera-button { transition: none; }
+  .qr-dropzone.is-dragging { transform: none; }
+  .qr-scanline { animation: none; top: 50%; }
+}
