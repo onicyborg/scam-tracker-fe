@@ -15,14 +15,16 @@ import type { Reference } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { DistrictPicker, loadDistricts } from './add-info';
 import { kindMeta, valueLabel } from './kinds';
+import { PointPicker, formatPoint, type Point } from './point-map';
 import { QrInput } from '@/components/checker/qr-input';
 import { parseQris } from '@/contracts/qris-v1';
 import '@/components/checker/checker.css';
 
-type Target = { kind: string; provider: string; value: string };
+/** `image` is the QRIS picture the code was read from, uploaded so it shows on the canvas. */
+type Target = { kind: string; provider: string; value: string; ownerName?: string; image?: { id?: string; status: 'UPLOADING' | 'CLEAN' | 'FAILED' } };
 type Evidence = { key: string; id?: string; name: string; size: number; status: 'UPLOADING' | 'CLEAN' | 'REJECTED' | 'PENDING'; note?: string | null };
-type Draft = { title: string; category: string; story: string; incidentDate: string; lossAmount: string; districtCode: string; targets: Target[] };
-const empty: Draft = { title: '', category: '', story: '', incidentDate: '', lossAmount: '', districtCode: '', targets: [{ kind: 'BANK', provider: '', value: '' }] };
+type Draft = { title: string; category: string; story: string; incidentDate: string; lossAmount: string; districtCode: string; point: Point | null; targets: Target[] };
+const empty: Draft = { title: '', category: '', story: '', incidentDate: '', lossAmount: '', districtCode: '', point: null, targets: [{ kind: 'BANK', provider: '', value: '' }] };
 const storageKey = 'scamtracker:draft-laporan:v3';
 const targetKinds = ['BANK', 'WALLET', 'QRIS', 'PHONE', 'WEBSITE', 'SOCIAL'];
 const steps = ['Kejadian', 'Tujuan & kontak pelaku', 'Bukti', 'Tinjau & terbitkan'];
@@ -100,6 +102,19 @@ export function ReportWizard() {
     }
   }
 
+  /** Uploads the QRIS picture in the background; the report still goes out without it if the upload fails. */
+  async function attachImage(index: number, image: Blob | null) {
+    if (!image) { setTarget(index, { image: undefined }); return; }
+    const marker = { status: 'UPLOADING' as const };
+    setTarget(index, { image: marker });
+    const update = (next: Target['image']) => setDraft(current => ({ ...current, targets: current.targets.map((t, i) => i === index && t.image === marker ? { ...t, image: next } : t) }));
+    try {
+      const file = image instanceof File ? image : new File([image], 'qris-kamera.jpg', { type: image.type || 'image/jpeg' });
+      const result = await uploadFile(file, 'INTEL');
+      update(result.status === 'CLEAN' ? { id: result.id, status: 'CLEAN' } : { status: 'FAILED' });
+    } catch { update({ status: 'FAILED' }); }
+  }
+
   async function recheck(key: string, id: string) {
     setEvidence(current => current.map(e => e.key === key ? { ...e, status: 'UPLOADING', note: null } : e));
     try {
@@ -117,8 +132,10 @@ export function ReportWizard() {
     try {
       const result = await api<{ code: string }>('/reports', { headers: { 'Idempotency-Key': idempotencyKey }, body: {
         title: draft.title.trim(), category: draft.category, story: draft.story.trim(), incidentDate: draft.incidentDate || null,
-        lossAmount: draft.lossAmount ? Number(draft.lossAmount) : null, districtCode: draft.districtCode || null,
-        targets: draft.targets.map(t => ({ kind: t.kind, provider: t.provider || null, value: t.value })),
+        lossAmount: draft.lossAmount ? Number(draft.lossAmount) : null, districtCode: draft.districtCode || null, point: draft.districtCode ? draft.point : null,
+        targets: draft.targets.map(t => ({ kind: t.kind, provider: t.provider || null, value: t.value,
+          ownerName: ['BANK', 'WALLET'].includes(t.kind) ? t.ownerName?.trim() || null : null,
+          attachmentId: t.kind === 'QRIS' && t.image?.status === 'CLEAN' ? t.image.id : null })),
         attachmentIds: evidence.filter(e => e.status === 'CLEAN' && e.id).map(e => e.id), agreeTerms, agreePrivacy,
       } });
       localStorage.removeItem(storageKey);
@@ -137,7 +154,7 @@ export function ReportWizard() {
   const category = reference?.categories.find(c => c.code === draft.category)?.label;
   const clean = useMemo(() => evidence.filter(e => e.status === 'CLEAN'), [evidence]);
   // Evidence still uploading or being scanned blocks the next step until every file has a verdict.
-  const scanning = step === 2 && evidence.some(e => e.status === 'UPLOADING');
+  const scanning = (step === 2 && evidence.some(e => e.status === 'UPLOADING')) || (step === 1 && draft.targets.some(t => t.image?.status === 'UPLOADING'));
   return (
     <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
       <ol className="flex gap-2 overflow-x-auto lg:flex-col" aria-label="Langkah">
@@ -171,9 +188,14 @@ export function ReportWizard() {
               <input id="lossAmount" inputMode="numeric" className="st-input" value={draft.lossAmount} onChange={e => set('lossAmount', e.target.value.replace(/\D/g, '').slice(0, 13))} placeholder="contoh: 3500000" />
             </Field>
             <Field id="district" label="Lokasi kejadian (opsional)" hint="Muncul otomatis sebagai titik di peta.">
-              <DistrictPicker id="district" value={draft.districtCode} onChange={code => set('districtCode', code)} />
+              <DistrictPicker id="district" value={draft.districtCode} onChange={code => setDraft(current => ({ ...current, districtCode: code, point: code === current.districtCode ? current.point : null }))} />
             </Field>
           </div>
+          {draft.districtCode && <details className="rounded-xl border p-3 text-sm" open={!!draft.point}>
+            <summary className="cursor-pointer font-medium">Tandai titik perkiraan di peta (opsional){draft.point && <span className="ml-2 font-mono text-xs text-muted-foreground">{formatPoint(draft.point)}</span>}</summary>
+            <p className="mt-1 mb-3 text-muted-foreground">Cukup perkiraan, misalnya tempat COD atau toko. Jangan tandai rumahmu sendiri; titik dibulatkan sekitar 100 meter.</p>
+            <PointPicker value={draft.point} onChange={point => set('point', point)} districtCode={draft.districtCode} />
+          </details>}
           <Field id="story" label="Kronologi" error={errors.story} valid={valid('story')}
             hint={`${draft.story.trim().length}/5000${draft.story.trim().length < 40 ? ' · minimal 40 karakter' : ''} · Apa yang ditawarkan, bagaimana kamu dihubungi, berapa yang ditransfer, dan apa yang terjadi setelahnya.`}>
             <textarea id="story" className="st-textarea min-h-44" maxLength={5000} value={draft.story} aria-invalid={!!errors.story} onChange={e => set('story', e.target.value)} />
@@ -200,10 +222,15 @@ export function ReportWizard() {
                 {target.kind === 'QRIS' ? <div className="st-field" data-valid={valid(`targets.${index}.value`) ? '' : undefined}>
                   <span className="st-label">Gambar atau kode QRIS</span>
                   <p className="st-hint !mt-0">Unggah tangkapan layar atau foto QRIS dari pelaku, atau pindai langsung dengan kamera. Kodenya terbaca otomatis.</p>
-                  <QrInput payload={target.value} selectPayload={value => setTarget(index, { value })} readyLabel="QRIS terbaca dan siap dilaporkan" candidatesLabel="Pilih kode QRIS milik pelaku" />
+                  <QrInput payload={target.value} selectPayload={value => setTarget(index, { value })} onImage={image => void attachImage(index, image)} readyLabel="QRIS terbaca dan siap dilaporkan" candidatesLabel="Pilih kode QRIS milik pelaku" />
+                  {target.image && <p className="st-hint flex items-center gap-1.5">{target.image.status === 'UPLOADING' ? <><Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> Menyimpan gambar QRIS untuk canvas…</>
+                    : target.image.status === 'CLEAN' ? <><Check className="size-3.5 text-primary" /> Gambar QRIS ikut ditampilkan di canvas.</> : 'Gambar QRIS tidak tersimpan; kodenya tetap dilaporkan.'}</p>}
                   {errors[`targets.${index}.value`] && <p className="st-error" role="alert">{errors[`targets.${index}.value`]}</p>}
                 </div> : <Field id={`t${index}v`} label={valueLabel[target.kind]} error={errors[`targets.${index}.value`]} valid={valid(`targets.${index}.value`)}>
                   <input id={`t${index}v`} className="st-input font-mono" value={target.value} aria-invalid={!!errors[`targets.${index}.value`]} autoComplete="off" maxLength={120} onChange={e => setTarget(index, { value: e.target.value })} />
+                </Field>}
+                {['BANK', 'WALLET'].includes(target.kind) && <Field id={`t${index}o`} label="Nama penerima (opsional)" hint="Sesuai yang tertera saat transfer atau di bukti transfer. Tamu hanya melihat inisialnya.">
+                  <input id={`t${index}o`} className="st-input" value={target.ownerName ?? ''} maxLength={80} autoComplete="off" onChange={e => setTarget(index, { ownerName: e.target.value })} placeholder="contoh: BUDI SANTOSO" />
                 </Field>}
               </div>
             </div>;
@@ -231,8 +258,8 @@ export function ReportWizard() {
         {step === 3 && <div className="space-y-5">
           <StepTitle n={4} title="Tinjau lalu terbitkan" hint="Laporan langsung tayang untuk publik setelah kamu menyetujui syarat dan kebijakan privasi." />
           <dl className="divide-y rounded-xl border text-sm">
-            {[['Judul', draft.title], ['Kategori', category ?? '-'], ['Tanggal', draft.incidentDate || '-'], ['Kerugian', draft.lossAmount ? rupiah(Number(draft.lossAmount)) : '-'], ['Lokasi', districtName || '-'],
-              ['Tujuan & kontak', draft.targets.map(t => kindMeta[t.kind].label + ' ' + t.value).join(' · ')], ['Bukti', clean.length + ' berkas']].map(([k, v]) =>
+            {[['Judul', draft.title], ['Kategori', category ?? '-'], ['Tanggal', draft.incidentDate || '-'], ['Kerugian', draft.lossAmount ? rupiah(Number(draft.lossAmount)) : '-'], ['Lokasi', districtName ? districtName + (draft.point ? ' · ' + formatPoint(draft.point) : '') : '-'],
+              ['Tujuan & kontak', draft.targets.map(t => kindMeta[t.kind].label + ' ' + (t.kind === 'QRIS' ? (t.image?.status === 'CLEAN' ? 'dengan gambar' : 'terbaca') : t.value) + (t.ownerName?.trim() ? ' a.n. ' + t.ownerName.trim() : '')).join(' · ')], ['Bukti', clean.length + ' berkas']].map(([k, v]) =>
               <div key={k} className="grid grid-cols-[120px_minmax(0,1fr)] gap-3 p-3"><dt className="text-muted-foreground">{k}</dt><dd className="break-words">{v}</dd></div>)}
           </dl>
           <details className="rounded-xl border p-3 text-sm"><summary className="cursor-pointer font-medium">Lihat kronologi</summary><p className="mt-2 whitespace-pre-wrap text-muted-foreground">{draft.story}</p></details>

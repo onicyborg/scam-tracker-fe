@@ -76,3 +76,6 @@
 /* A field that was checked and now passes: soft teal border instead of the error state. */
 .st-field[data-valid] :is(.st-input, .st-select, .st-textarea) { border-color: color-mix(in oklch, var(--primary), transparent 45%); }
 .st-field[data-valid] :is(.st-input, .st-select, .st-textarea):focus-visible { border-color: transparent; }
+
+/* Approximate-location marker: a dot with a ring; the dashed area around it is the uncertainty. */
+.st-point-dot { display: block; width: 16px; height: 16px; border-radius: 9999px; background: var(--primary); border: 3px solid #04121A; box-shadow: 0 0 0 2px var(--primary); cursor: grab; }

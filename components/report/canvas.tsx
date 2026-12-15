@@ -3,9 +3,10 @@
 import { BaseEdge, Background, Controls, EdgeLabelRenderer, Handle, MarkerType, Position, ReactFlow, getSmoothStepPath, useNodesState,
   type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { CircleCheck, CircleX, CornerDownRight, Flag, HelpCircle, LayoutGrid, ListTree, Move, Network, Paperclip, Plus, Trash2, X } from 'lucide-react';
+import { CircleCheck, CircleX, CornerDownRight, Flag, HelpCircle, LayoutGrid, ListTree, Move, Network, Plus, Trash2, X } from 'lucide-react';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
-import { Lightbox } from '@/components/ui/lightbox';
+import { Lightbox, isMedia } from '@/components/ui/lightbox';
+import { KindDetails } from './intel-details';
 import { sileo } from 'sileo';
 import { Avatar, PersonaName } from '@/components/app/avatar';
 import { Button } from '@/components/ui/button';
@@ -138,7 +139,7 @@ export function IntelCanvas({ report, viewerId, onAdd, onChanged, onFlag }: {
             : <Legend />}
         </aside>
       </div>
-      {attachment?.attachmentId && <Lightbox files={[{ id: attachment.attachmentId, name: 'Bukti ' + kindLabel(attachment.kind), mime: 'image/webp', size: 0 }]}
+      {attachment?.attachment && isMedia(attachment.attachment) && <Lightbox files={[attachment.attachment]}
         index={0} onIndexChange={() => undefined} onClose={() => setViewing(undefined)} />}
       <Dialog open={explain} onOpenChange={setExplain} title="Apa itu informasi di canvas?" description="Canvas adalah peta petunjuk tentang pelaku dalam satu laporan.">
         <div className="space-y-3 text-sm leading-relaxed text-muted-foreground">
@@ -290,8 +291,8 @@ function Details({ item, report, viewerId, onClose, onAdd, onChanged, onFlag, on
         <p className="font-medium">{kindLabel(parent.kind)}: {parent.label}</p>
         {item.relation && <p className="mt-1 text-muted-foreground">↳ {item.relation}</p>}
       </div>}
+      {item.kind !== 'REPORT' && <KindDetails item={item} signedIn={report.viewer.signedIn} onView={onView} />}
       {item.note && <p className="whitespace-pre-wrap rounded-lg bg-muted p-3 leading-relaxed">{item.note}</p>}
-      {item.attachmentId && <button type="button" onClick={onView} className="flex items-center gap-2 text-primary underline"><Paperclip className="size-4" /> Lihat berkas bukti</button>}
       {item.decisionNote && <p className="text-muted-foreground">Catatan keputusan: {item.decisionNote}</p>}
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Avatar persona={item.author} size={22} className="rounded" /><span>Ditambahkan <PersonaName persona={item.author} /> · {formatTime(item.createdAt)}</span>

@@ -11,6 +11,9 @@ import { api, ApiError, errorMessage, uploadAccept, uploadFile } from '@/lib/api
 import type { District, IntelItem, Reference } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { kindLabel, kindMeta, valueLabel } from './kinds';
+import { PointPicker, type Point } from './point-map';
+import { QrInput } from '@/components/checker/qr-input';
+import '@/components/checker/checker.css';
 
 let districtCache: Promise<District[]> | undefined;
 export const loadDistricts = () => (districtCache ??= api<District[]>('/reference/districts').catch(error => { districtCache = undefined; throw error; }));
@@ -38,6 +41,8 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
   const [provider, setProvider] = useState('');
   const [value, setValue] = useState('');
   const [districtCode, setDistrictCode] = useState('');
+  const [point, setPoint] = useState<Point | null>(null);
+  const [ownerName, setOwnerName] = useState('');
   const [relation, setRelation] = useState('');
   const [note, setNote] = useState('');
   const [attachment, setAttachment] = useState<{ id: string; name: string } | null>(null);
@@ -50,7 +55,7 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
   useEffect(() => { void loadReference().then(setReference).catch(() => undefined); }, []);
   useEffect(() => {
     if (!open) return;
-    setParent(parentId ?? ''); setKind(''); setProvider(''); setValue(''); setDistrictCode(''); setRelation('');
+    setParent(parentId ?? ''); setKind(''); setProvider(''); setValue(''); setDistrictCode(''); setPoint(null); setOwnerName(''); setRelation('');
     setNote(source?.text.slice(0, 1000) ?? ''); setErrors({}); setFormError(''); setTried(false);
     setAttachment(source?.attachmentId ? { id: source.attachmentId, name: 'Lampiran dari pesan' } : null);
   }, [open, parentId, source]);
@@ -90,6 +95,7 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
     try {
       const result = await api<{ status: string }>(`/reports/${code}/intel`, { body: {
         parentId: parent, kind, provider: provider || null, value, districtCode: districtCode || null, relation, note: note || null,
+        point: kind === 'LOCATION' ? point : null, ownerName: ['BANK', 'WALLET'].includes(kind) ? ownerName.trim() || null : null,
         sourceMessageId: source?.messageId ?? null, attachmentId: attachment?.id ?? null,
       } });
       sileo.success({ title: result.status === 'APPROVED' ? 'Informasi ditambahkan ke canvas' : 'Usulan terkirim', description: result.status === 'APPROVED' ? undefined : 'Pelapor atau moderator akan meninjau usulanmu.' });
@@ -121,7 +127,7 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
               const Icon = meta?.icon ?? Info;
               return <label key={option.code} className={cn('flex min-h-[4.5rem] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border p-2 text-center text-xs font-medium transition-colors motion-reduce:transition-none has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary',
                 kind === option.code ? 'border-primary bg-accent text-foreground' : 'text-muted-foreground hover:border-input hover:text-foreground')}>
-                <input type="radio" name="kind" className="sr-only" checked={kind === option.code} onChange={() => { setKind(option.code); setProvider(''); setValue(''); ['kind', 'provider', 'value', 'districtCode'].forEach(edited); }} />
+                <input type="radio" name="kind" className="sr-only" checked={kind === option.code} onChange={() => { setKind(option.code); setProvider(''); setValue(''); if (!source?.attachmentId) setAttachment(null); ['kind', 'provider', 'value', 'districtCode'].forEach(edited); }} />
                 <Icon className="size-5" style={{ color: meta?.color }} aria-hidden="true" />{option.label}
               </label>;
             })}
@@ -140,13 +146,29 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
           </div>}
           {kind === 'LOCATION' ? <div className="st-field sm:col-span-2">
             <label htmlFor="info-district">Kota / kabupaten</label>
-            <DistrictPicker id="info-district" value={districtCode} onChange={code => { setDistrictCode(code); edited('districtCode'); }} invalid={!!errors.districtCode} />
+            <DistrictPicker id="info-district" value={districtCode} onChange={code => { setDistrictCode(code); setPoint(null); edited('districtCode'); }} invalid={!!errors.districtCode} />
             {errors.districtCode && <p className="st-error">{errors.districtCode}</p>}
+            {districtCode && <div className="mt-2 space-y-1.5">
+              <span className="st-label">Titik perkiraan (opsional)</span>
+              <PointPicker value={point} onChange={setPoint} districtCode={districtCode} />
+            </div>}
+          </div> : kind === 'QRIS' ? <div className="st-field sm:col-span-2">
+            <span className="st-label">Gambar atau kode QRIS</span>
+            <QrInput payload={value} selectPayload={next => { setValue(next); edited('value'); }} readyLabel="QRIS terbaca"
+              onImage={image => { if (!image) { setAttachment(null); return; } void upload(image instanceof File ? image : new File([image], 'qris-kamera.jpg', { type: image.type || 'image/jpeg' })); }} />
+            {uploading && <p className="st-hint">Menyimpan gambar QRIS…</p>}
+            {attachment && !uploading && <p className="st-hint">Gambar QRIS ikut ditampilkan di canvas.</p>}
+            {errors.value && <p className="st-error">{errors.value}</p>}
           </div> : <div className={cn('st-field', !providers && 'sm:col-span-2')}>
             <label htmlFor="info-value">{valueLabel[kind]}</label>
             <input id="info-value" className="st-input" value={value} aria-invalid={!!errors.value} maxLength={kind === 'QRIS' ? 1024 : 120}
               onChange={event => { setValue(event.target.value); edited('value'); }} autoComplete="off" />
             {errors.value && <p className="st-error">{errors.value}</p>}
+          </div>}
+          {['BANK', 'WALLET'].includes(kind) && <div className="st-field sm:col-span-2">
+            <label htmlFor="info-owner">Nama penerima (opsional)</label>
+            <input id="info-owner" className="st-input" value={ownerName} maxLength={80} autoComplete="off" onChange={event => setOwnerName(event.target.value)} placeholder="Sesuai bukti transfer, contoh: BUDI SANTOSO" />
+            <p className="st-hint">Tamu hanya melihat inisialnya.</p>
           </div>}
           {kind === 'EVIDENCE' && <div className="st-field sm:col-span-2">
             <span className="st-label">Berkas bukti</span>

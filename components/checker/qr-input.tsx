@@ -6,8 +6,9 @@ import { MAX_QRIS_BYTES, parseQris } from '@/contracts/qris-v1';
 import { cn } from '@/lib/utils';
 import { qrImageTypes, readQr, readQrImage } from './read-qr';
 
-export function QrInput({ payload, selectPayload, readyLabel = 'QRIS terbaca, siap dicek', candidatesLabel = 'Pilih kode yang ingin diperiksa' }: {
-  payload: string; selectPayload: (value: string) => void; readyLabel?: string; candidatesLabel?: string;
+/** `onImage` receives the picture a code was read from (file, paste or camera frame), or null when the code came from text or was cleared. */
+export function QrInput({ payload, selectPayload, onImage, readyLabel = 'QRIS terbaca, siap dicek', candidatesLabel = 'Pilih kode yang ingin diperiksa' }: {
+  payload: string; selectPayload: (value: string) => void; onImage?: (image: Blob | null) => void; readyLabel?: string; candidatesLabel?: string;
 }) {
   const uid = useId();
   const video = useRef<HTMLVideoElement>(null);
@@ -53,6 +54,7 @@ export function QrInput({ payload, selectPayload, readyLabel = 'QRIS terbaca, si
     setCandidates([]);
     setError('');
     selectPayload('');
+    onImage?.(null);
   }
 
   async function readImage(image: Blob) {
@@ -67,6 +69,7 @@ export function QrInput({ payload, selectPayload, readyLabel = 'QRIS terbaca, si
       const codes = await readQrImage(image);
       if (generation.current !== attempt) return;
       accept(codes);
+      onImage?.(codes.length ? image : null);
       if (!codes.length) setError('Kode QR tidak terbaca. Coba foto yang lebih jelas.');
     } catch (cause) {
       if (generation.current === attempt) setError(cause instanceof Error ? cause.message : 'Gambar tidak dapat dibaca. Coba berkas lain.');
@@ -109,6 +112,7 @@ export function QrInput({ payload, selectPayload, readyLabel = 'QRIS terbaca, si
             if (generation.current !== attempt) return;
             if (codes.length) {
               const snapshot = canvas.toDataURL('image/jpeg', 0.8);
+              canvas.toBlob(blob => onImage?.(blob), 'image/jpeg', 0.85);
               stop();
               setPreview({ url: snapshot, name: 'Hasil pindai kamera' });
               accept(codes);
@@ -239,6 +243,7 @@ export function QrInput({ payload, selectPayload, readyLabel = 'QRIS terbaca, si
               setCandidates([]);
               setError('');
               selectPayload(event.target.value);
+              onImage?.(null);
             }} />
         </div>
       </div>
