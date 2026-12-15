@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 
-const forwarded = ['content-type', 'origin', 'referer', 'cookie', 'idempotency-key', 'x-file-name', 'user-agent'];
+const forwarded = ['content-type', 'origin', 'referer', 'cookie', 'idempotency-key', 'x-file-name', 'user-agent', 'range', 'if-none-match'];
 
 /** Forwards a browser request to the API so cookies stay first-party on the web origin. */
 export async function forwardAccountRequest(request: NextRequest) {
@@ -15,15 +15,19 @@ export async function forwardAccountRequest(request: NextRequest) {
     if (value) headers.set(name, value);
   }
   const upload = request.method === 'POST' && target.pathname === '/api/v1/uploads';
+  // File responses carry their own private cache, ETag and byte ranges so images and video are not re-downloaded on every view.
+  const file = request.method === 'GET' && target.pathname.startsWith('/api/v1/files/');
   try {
     const write = request.method !== 'GET' && request.method !== 'HEAD' && request.body !== null;
     const options: RequestInit & { duplex?: 'half' } = {
       method: request.method, headers, body: write ? request.body : undefined, duplex: write ? 'half' : undefined,
-      redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(upload ? 60000 : 20000),
+      redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(upload || file ? 60000 : 20000),
     };
     const upstream = await fetch(target, options);
     const output = new Headers({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
-    for (const name of ['content-type', 'content-disposition', 'content-security-policy', 'x-content-type-options', 'location', 'retry-after', 'x-request-id']) {
+    const passed = ['content-type', 'content-disposition', 'content-security-policy', 'x-content-type-options', 'location', 'retry-after', 'x-request-id'];
+    if (file) passed.push('cache-control', 'etag', 'content-length', 'content-range', 'accept-ranges');
+    for (const name of passed) {
       const value = upstream.headers.get(name);
       if (value) output.set(name, value);
     }

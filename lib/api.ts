@@ -24,8 +24,8 @@ const messages: Record<string, string> = {
   INTEL_LIMIT: 'Canvas sudah mencapai batas 300 informasi.',
   INTEL_ALREADY_DECIDED: 'Usulan ini sudah diputuskan.',
   DECISION_FORBIDDEN: 'Hanya pelapor atau moderator yang bisa memutuskan usulan.',
-  UPLOAD_TYPE_UNSUPPORTED: 'Gunakan berkas JPG, PNG, WEBP, atau PDF.',
-  PAYLOAD_TOO_LARGE: 'Ukuran berkas maksimal 8 MB.',
+  UPLOAD_TYPE_UNSUPPORTED: 'Jenis berkas ini belum didukung. Bukti: JPG, PNG, WEBP, atau PDF. Diskusi juga menerima video dan dokumen Office.',
+  PAYLOAD_TOO_LARGE: 'Berkas terlalu besar. Maksimal 8 MB, atau 20 MB untuk video.',
   INVALID_INPUT: 'Periksa kembali data yang kamu masukkan.',
   INVALID_REQUEST: 'Periksa kembali isian yang ditandai.',
   FORBIDDEN_ORIGIN: 'Permintaan ditolak. Muat ulang halaman lalu coba lagi.',
@@ -107,3 +107,9 @@ export async function waitForScan(id: string) {
 }
 
 export const uploadAccept = 'image/jpeg,image/png,image/webp,application/pdf';
+/** Chat also takes video and Office documents (the backend refuses them for evidence). */
+export const chatAccept = uploadAccept + ',video/mp4,video/webm,video/quicktime,'
+  + 'application/vnd.openxmlformats-officedocument.wordprocessingml.document,'
+  + 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation';
+export const fileUrl = (id: string, options: { thumb?: boolean; download?: boolean } = {}) =>
+  '/api/v1/files/' + id + (options.thumb ? '?thumb=1' : options.download ? '?download=1' : '');
