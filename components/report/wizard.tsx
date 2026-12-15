@@ -136,6 +136,8 @@ export function ReportWizard() {
 
   const category = reference?.categories.find(c => c.code === draft.category)?.label;
   const clean = useMemo(() => evidence.filter(e => e.status === 'CLEAN'), [evidence]);
+  // Evidence still uploading or being scanned blocks the next step until every file has a verdict.
+  const scanning = step === 2 && evidence.some(e => e.status === 'UPLOADING');
   return (
     <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
       <ol className="flex gap-2 overflow-x-auto lg:flex-col" aria-label="Langkah">
@@ -247,7 +249,8 @@ export function ReportWizard() {
 
         <div className="mt-8 flex flex-col-reverse gap-2 border-t pt-5 sm:flex-row sm:justify-between">
           {step > 0 ? <Button variant="outline" onClick={() => go(step - 1)}><ArrowLeft className="size-4" /> Kembali</Button> : <span />}
-          {step < 3 ? <Button onClick={() => go(step + 1)}>Lanjut <ArrowRight className="size-4" /></Button>
+          {step < 3 ? <Button onClick={() => go(step + 1)} disabled={scanning}>
+            {scanning ? <><Loader2 className="size-4 animate-spin motion-reduce:animate-none" /> Memeriksa bukti…</> : <>Lanjut <ArrowRight className="size-4" /></>}</Button>
             : <Button onClick={() => void submit()} disabled={pending}><FileText className="size-4" /> {pending ? 'Menerbitkan…' : 'Terbitkan laporan'}</Button>}
         </div>
       </section>
