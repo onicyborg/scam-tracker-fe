@@ -3,6 +3,7 @@ import localFont from 'next/font/local';
 import 'sileo/styles.css';
 import './globals.css';
 import { AppToaster } from '@/components/app-toaster';
+import { NavigationProgress } from '@/components/motion/navigation-progress';
 
 const sans = localFont({ variable: '--plex-sans', src: [
   { path: '../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2', weight: '400' },
@@ -19,5 +20,7 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="id" className={`dark ${sans.variable} ${mono.variable}`}><body>{children}<AppToaster /></body></html>;
+  return <html lang="id" className={`dark ${sans.variable} ${mono.variable}`}>
+    <body><NavigationProgress />{children}<AppToaster /></body>
+  </html>;
 }

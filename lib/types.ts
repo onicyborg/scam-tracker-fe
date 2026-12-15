@@ -30,7 +30,19 @@ export type IntelItem = {
   id: string; parentId: string | null; kind: string; label: string; provider: string | null; providerLabel: string | null;
   district: District | null; relation: string | null; note: string | null; status: IntelStatus; author: Persona;
   createdAt: string; decidedAt: string | null; decisionNote: string | null; sourceMessageId: string | null; attachmentId: string | null;
+  /** The linked file; null for guests on masked kinds (bank, e-wallet, QRIS, phone). */
+  attachment: { id: string; name: string; mime: string; size: number } | null;
+  point: { lat: number; lng: number } | null;
+  /** Recipient name the reporter saw (initials only for guests), or the merchant name and city inside a QRIS. */
+  details: { ownerName?: string; city?: string } | null;
+  /** Other published reports with the same identifier, and the loss they declared. */
+  seenIn: { reports: number; loss: number } | null;
   hidden: boolean; hiddenReason: string | null;
+};
+
+export type SitePreview = {
+  url: string; finalUrl: string | null; reachable: boolean; status: number | null; secure: boolean | null; certificateValid: boolean | null;
+  title: string | null; description: string | null; siteName: string | null; checkedAt: string;
 };
 
 export type ReportDetail = ReportSummary & {

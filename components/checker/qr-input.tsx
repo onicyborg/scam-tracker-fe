@@ -1,11 +1,16 @@
 'use client';
 
-import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
+import { Camera, CheckCircle2, ClipboardPaste, ImageUp, Loader2, RefreshCw, X } from 'lucide-react';
 import { MAX_QRIS_BYTES, parseQris } from '@/contracts/qris-v1';
-import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { qrImageTypes, readQr, readQrImage } from './read-qr';
 
-export function QrInput({ payload, selectPayload }: { payload: string; selectPayload: (value: string) => void }) {
+/** `onImage` receives the picture a code was read from (file, paste or camera frame), or null when the code came from text or was cleared. */
+export function QrInput({ payload, selectPayload, onImage, readyLabel = 'QRIS terbaca, siap dicek', candidatesLabel = 'Pilih kode yang ingin diperiksa' }: {
+  payload: string; selectPayload: (value: string) => void; onImage?: (image: Blob | null) => void; readyLabel?: string; candidatesLabel?: string;
+}) {
+  const uid = useId();
   const video = useRef<HTMLVideoElement>(null);
   const generation = useRef(0);
   const stream = useRef<MediaStream | null>(null);
@@ -14,6 +19,13 @@ export function QrInput({ payload, selectPayload }: { payload: string; selectPay
   const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [preview, setPreview] = useState<{ url: string; name: string }>();
+  const [dragging, setDragging] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const dragDepth = useRef(0);
+
+  useEffect(() => () => { if (preview?.url.startsWith('blob:')) URL.revokeObjectURL(preview.url); }, [preview]);
 
   useEffect(() => () => {
     generation.current++;
@@ -36,8 +48,18 @@ export function QrInput({ payload, selectPayload }: { payload: string; selectPay
     selectPayload(codes.length === 1 ? codes[0] : '');
   }
 
+  function clear() {
+    stop();
+    setPreview(undefined);
+    setCandidates([]);
+    setError('');
+    selectPayload('');
+    onImage?.(null);
+  }
+
   async function readImage(image: Blob) {
     stop();
+    setPreview({ url: URL.createObjectURL(image), name: image instanceof File ? image.name : 'Gambar dari clipboard' });
     const attempt = generation.current;
     setCandidates([]);
     selectPayload('');
@@ -47,6 +69,7 @@ export function QrInput({ payload, selectPayload }: { payload: string; selectPay
       const codes = await readQrImage(image);
       if (generation.current !== attempt) return;
       accept(codes);
+      onImage?.(codes.length ? image : null);
       if (!codes.length) setError('Kode QR tidak terbaca. Coba foto yang lebih jelas.');
     } catch (cause) {
       if (generation.current === attempt) setError(cause instanceof Error ? cause.message : 'Gambar tidak dapat dibaca. Coba berkas lain.');
@@ -57,6 +80,7 @@ export function QrInput({ payload, selectPayload }: { payload: string; selectPay
 
   async function startCamera() {
     stop();
+    setPreview(undefined);
     const attempt = generation.current;
     setCandidates([]);
     selectPayload('');
@@ -87,7 +111,10 @@ export function QrInput({ payload, selectPayload }: { payload: string; selectPay
             const codes = await readQr(context.getImageData(0, 0, canvas.width, canvas.height));
             if (generation.current !== attempt) return;
             if (codes.length) {
+              const snapshot = canvas.toDataURL('image/jpeg', 0.8);
+              canvas.toBlob(blob => onImage?.(blob), 'image/jpeg', 0.85);
               stop();
+              setPreview({ url: snapshot, name: 'Hasil pindai kamera' });
               accept(codes);
               return;
             }
@@ -109,7 +136,17 @@ export function QrInput({ payload, selectPayload }: { payload: string; selectPay
     }
   }
 
-  function paste(event: ClipboardEvent<HTMLTextAreaElement>) {
+  function drop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    dragDepth.current = 0;
+    setDragging(false);
+    const file = Array.from(event.dataTransfer.files)[0];
+    if (!file) return;
+    if (!qrImageTypes.includes(file.type)) { setError('Pilih gambar JPG, PNG, atau WEBP.'); return; }
+    void readImage(file);
+  }
+
+  function paste(event: ClipboardEvent<HTMLElement>) {
     const item = Array.from(event.clipboardData.files).find(file => qrImageTypes.includes(file.type));
     if (item) {
       event.preventDefault();
@@ -117,43 +154,99 @@ export function QrInput({ payload, selectPayload }: { payload: string; selectPay
     }
   }
 
+  const valid = candidates.length === 1 && parseQris(candidates[0]).status === 'VALID';
   return (
-    <div className="checker-fields">
-      <div className="checker-qr-actions">
-        <Button type="button" variant="outline" onClick={camera ? stop : startCamera}>{camera ? 'Tutup kamera' : 'Pindai dengan kamera'}</Button>
-        <label className="checker-file">
-          Unggah gambar
-          <input type="file" accept={qrImageTypes.join(',')} aria-label="Unggah gambar QRIS" onChange={event => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = '';
-            if (file) void readImage(file);
-          }} />
-        </label>
-      </div>
-      <video ref={video} playsInline muted hidden={!camera} className="checker-camera" aria-label="Pratinjau kamera" />
-      {busy && <p role="status">Membaca gambar…</p>}
+    <div className="qr-input" onPaste={paste}>
+      <input ref={fileInput} type="file" accept={qrImageTypes.join(',')} className="sr-only" tabIndex={-1} aria-hidden="true"
+        onChange={event => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (file) void readImage(file);
+        }} />
+
+      {camera ? (
+        <div className="qr-viewfinder">
+          <video ref={video} playsInline muted aria-label="Pratinjau kamera" />
+          <span className="qr-corners" aria-hidden="true"><i /><i /><i /><i /></span>
+          <span className="qr-scanline" aria-hidden="true" />
+          <p className="qr-viewfinder-hint" role="status">Arahkan kamera ke kode QRIS</p>
+          <button type="button" className="qr-viewfinder-close" onClick={stop} aria-label="Tutup kamera"><X className="size-5" /></button>
+        </div>
+      ) : (
+        <div className={cn('qr-dropzone', dragging && 'is-dragging', preview && 'has-preview', error && 'has-error')}
+          onDragEnter={event => { event.preventDefault(); dragDepth.current++; setDragging(true); }}
+          onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }}
+          onDragLeave={() => { dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false); }}
+          onDrop={drop}>
+          {preview ? (
+            <div className="qr-preview">
+              {/* eslint-disable-next-line @next/next/no-img-element -- local object URL preview */}
+              <img src={preview.url} alt="" />
+              <div className="min-w-0 flex-1">
+                <p className="qr-preview-name">{preview.name}</p>
+                {busy && <p className="qr-state" role="status"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" /> Membaca kode QR…</p>}
+                {!busy && valid && <p className="qr-state is-ok" role="status"><CheckCircle2 className="size-4" /> {readyLabel}</p>}
+                {!busy && candidates.length === 1 && !valid && <p className="qr-state" role="status">Kode QR terbaca, tetapi bukan QRIS yang lengkap.</p>}
+                {!busy && candidates.length > 1 && <p className="qr-state" role="status">{candidates.length} kode terbaca. Pilih salah satu di bawah.</p>}
+              </div>
+              <button type="button" className="qr-preview-action" onClick={() => fileInput.current?.click()} aria-label="Ganti gambar"><RefreshCw className="size-4" /></button>
+              <button type="button" className="qr-preview-action" onClick={clear} aria-label="Hapus gambar"><X className="size-4" /></button>
+            </div>
+          ) : (
+            <button type="button" className="qr-drop-button" onClick={() => fileInput.current?.click()}>
+              <span className="qr-drop-icon" aria-hidden="true"><ImageUp className="size-6" /></span>
+              <span className="qr-drop-title">{dragging ? 'Lepaskan gambar di sini' : 'Seret & lepas gambar QRIS'}</span>
+              <span className="qr-drop-sub">atau <u>klik untuk memilih</u> dari perangkat</span>
+              <span className="qr-drop-meta">JPG, PNG, WEBP · maks. 8 MB · bisa juga tempel gambar (Ctrl+V)</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {!camera && (
+        <>
+          <div className="qr-divider" aria-hidden="true"><span>atau</span></div>
+          <button type="button" className="qr-camera-button" onClick={startCamera}>
+            <span className="qr-camera-icon" aria-hidden="true"><Camera className="size-5" /></span>
+            <span className="min-w-0 text-left">
+              <span className="block font-semibold">Pindai dengan kamera</span>
+              <span className="block text-xs font-normal text-muted-foreground">Arahkan kamera ke QRIS di layar atau stiker</span>
+            </span>
+          </button>
+        </>
+      )}
+
       {error && <p role="alert" className="checker-error">{error}</p>}
       {candidates.length > 1 && (
         <fieldset className="checker-candidates">
-          <legend>Pilih kode yang ingin diperiksa</legend>
+          <legend>{candidatesLabel}</legend>
           {candidates.map((candidate, index) => (
             <label key={candidate}>
-              <input type="radio" name="qr-candidate" checked={payload === candidate} onChange={() => selectPayload(candidate)} />
+              <input type="radio" name={uid + "-candidate"} checked={payload === candidate} onChange={() => selectPayload(candidate)} />
               Kode {index + 1} {parseQris(candidate).status === 'VALID' ? '· QRIS terbaca' : ''}
             </label>
           ))}
         </fieldset>
       )}
-      {candidates.length === 1 && <p role="status">Satu kode terbaca dan siap diperiksa.</p>}
-      <label htmlFor="checker-qr-payload">Tempel kode atau gambar QRIS</label>
-      <textarea id="checker-qr-payload" rows={2} maxLength={MAX_QRIS_BYTES} onPaste={paste}
-        value={candidates.length ? '' : payload}
-        onChange={event => {
-          stop();
-          setCandidates([]);
-          setError('');
-          selectPayload(event.target.value);
-        }} />
+
+      <div className="qr-paste">
+        <button type="button" className="qr-paste-toggle" aria-expanded={pasteOpen} aria-controls={uid + "-payload-wrap"} onClick={() => setPasteOpen(open => !open)}>
+          <ClipboardPaste className="size-4" aria-hidden="true" /> Punya teks kode QRIS? Tempel di sini
+        </button>
+        <div id={uid + "-payload-wrap"} hidden={!pasteOpen && !(payload && !candidates.length)}>
+          <label htmlFor={uid + "-payload"} className="sr-only">Teks kode QRIS</label>
+          <textarea id={uid + "-payload"} rows={2} maxLength={MAX_QRIS_BYTES} placeholder="000201010211…"
+            value={candidates.length ? '' : payload}
+            onChange={event => {
+              stop();
+              setPreview(undefined);
+              setCandidates([]);
+              setError('');
+              selectPayload(event.target.value);
+              onImage?.(null);
+            }} />
+        </div>
+      </div>
     </div>
   );
 }

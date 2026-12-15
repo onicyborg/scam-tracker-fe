@@ -10,6 +10,8 @@
 .st-field > label, .st-label { font-size: .875rem; font-weight: 600; }
 .st-hint { font-size: .8rem; color: var(--muted-foreground); line-height: 1.45; }
 .st-error { font-size: .8rem; color: var(--destructive); }
+/* Layered so Tailwind utilities on the element (widths, padding) can override these defaults. */
+@layer components {
 .st-input, .st-select, .st-textarea {
   width: 100%; min-height: 44px; padding: .55rem .75rem; border: 1px solid var(--input); border-radius: 8px;
   background: color-mix(in oklch, var(--card), black 12%); color: var(--foreground); font-size: .95rem;
@@ -17,27 +19,63 @@
 .st-textarea { min-height: 110px; line-height: 1.55; resize: vertical; }
 .st-input:focus-visible, .st-select:focus-visible, .st-textarea:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; border-color: transparent; }
 .st-input[aria-invalid=true], .st-select[aria-invalid=true], .st-textarea[aria-invalid=true] { border-color: var(--destructive); }
+.st-select { appearance: none; padding-right: 2.25rem; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right .75rem center; }
+}
 .st-card { border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
 .st-chip { display: inline-flex; align-items: center; gap: .35rem; min-height: 26px; padding: 0 .55rem; border-radius: 999px; font-size: .75rem; font-weight: 600; border: 1px solid var(--border); background: var(--muted); }
 .st-chip[data-tone=warning] { color: var(--warning); border-color: color-mix(in oklch, var(--warning), transparent 60%); background: var(--warning-surface); }
 .st-chip[data-tone=primary] { color: var(--primary); border-color: color-mix(in oklch, var(--primary), transparent 60%); background: var(--accent); }
 .st-chip[data-tone=danger] { color: var(--destructive); border-color: color-mix(in oklch, var(--destructive), transparent 60%); background: var(--danger-surface); }
-.st-tabs { display: flex; gap: .25rem; padding: .25rem; border: 1px solid var(--border); border-radius: 10px; background: var(--muted); overflow-x: auto; }
-.st-tabs > button, .st-tabs > a { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 40px; padding: 0 .9rem; border-radius: 7px; font-size: .875rem; font-weight: 600; color: var(--muted-foreground); white-space: nowrap; }
+.st-tabs { position: relative; display: flex; gap: .25rem; padding: .25rem; border: 1px solid var(--border); border-radius: 10px; background: var(--muted); overflow-x: auto; }
+.st-tabs > button, .st-tabs > a { position: relative; flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 40px; padding: 0 .9rem; border-radius: 7px; font-size: .875rem; font-weight: 600; color: var(--muted-foreground); white-space: nowrap; }
 .st-tabs > [aria-selected=true], .st-tabs > [aria-current=page] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 0 rgb(255 255 255 / .04), 0 2px 10px rgb(0 0 0 / .3); }
+.st-tabs[data-slide] > [aria-selected=true] { background: transparent; box-shadow: none; }
+.st-tabs > button, .st-tabs > a { transition: color 150ms; }
+.st-tabs > .st-slide { border-radius: 7px; background: var(--card); box-shadow: 0 1px 0 rgb(255 255 255 / .04), 0 2px 10px rgb(0 0 0 / .3); }
 .st-tabs > :focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .st-prose p { margin-block: .7rem; line-height: 1.7; color: color-mix(in oklch, var(--foreground), transparent 12%); }
 .st-prose h2 { margin-top: 1.8rem; font-size: 1.15rem; font-weight: 650; }
 .st-prose ul { margin: .6rem 0 .6rem 1.2rem; list-style: disc; line-height: 1.7; }
-.st-canvas .react-flow { --xy-background-color: var(--canvas); --xy-edge-stroke: #3b6476; --xy-edge-label-background-color: var(--card); --xy-edge-label-color: var(--muted-foreground); }
-.st-canvas .react-flow__edge-text { font-size: 10.5px; }
-.st-canvas .react-flow__edge.is-proposed .react-flow__edge-path { stroke: var(--warning); stroke-dasharray: 6 5; }
+.st-canvas .react-flow { --xy-background-color: var(--canvas); --xy-edge-stroke: #3b6476; --xy-edge-stroke-width: 1.6; }
 .st-canvas .react-flow__controls { --xy-controls-button-background-color: var(--card); --xy-controls-button-color: var(--foreground); --xy-controls-button-border-color: var(--border); --xy-controls-button-background-color-hover: var(--muted); }
-.st-info-node { width: 248px; min-height: 92px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid color-mix(in oklch, var(--kind), transparent 45%);
-  background: linear-gradient(180deg, color-mix(in oklch, var(--kind), var(--card) 90%), var(--card)); color: var(--foreground); cursor: pointer;
-  box-shadow: 0 8px 24px rgb(0 0 0 / .35); }
+
+/* Edges: relation label on the run into the child; the active path (hovered or selected box) shows its direction. */
+.st-flow-edge .react-flow__edge-path { transition: stroke 120ms, opacity 120ms; }
+.st-flow-edge.is-proposed .react-flow__edge-path { stroke: var(--warning); stroke-dasharray: 6 5; }
+.st-flow-edge.is-dimmed .react-flow__edge-path { opacity: .3; }
+.st-flow-edge.is-active .react-flow__edge-path { stroke: var(--primary); stroke-width: 2.2; stroke-dasharray: 8 6; animation: st-flow-dash .7s linear infinite; }
+/* A wide translucent stroke under the active path: a glow without SVG filters, which are costly to repaint. */
+.st-flow-glow { fill: none; stroke: var(--primary); stroke-width: 7; stroke-opacity: .16; stroke-linecap: round; pointer-events: none; }
+.st-flow-dot { fill: var(--primary); }
+@keyframes st-flow-dash { to { stroke-dashoffset: -14; } }
+.st-flow-label { position: absolute; padding: 2px 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--muted-foreground);
+  font-size: 11px; line-height: 1.35; text-align: center; white-space: normal; pointer-events: none; transition: color 150ms, border-color 150ms, opacity 150ms;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.st-flow-label.is-active { border-color: color-mix(in oklch, var(--primary), transparent 40%); color: var(--foreground); }
+.st-flow-label.is-dimmed { opacity: .35; }
+@media (prefers-reduced-motion: reduce) { .st-flow-edge.is-active .react-flow__edge-path { animation: none; stroke-dasharray: none; } }
+
+.st-info-node { position: relative; width: 248px; min-height: 92px; padding: 10px 12px 10px 16px; border-radius: 12px; border: 1px solid color-mix(in oklch, var(--kind), transparent 55%);
+  background: linear-gradient(160deg, color-mix(in oklch, var(--kind), var(--card) 88%), var(--card) 70%); color: var(--foreground); cursor: grab;
+  box-shadow: 0 6px 16px rgb(0 0 0 / .3); transition: border-color 120ms; }
+.st-info-node::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--kind); }
+.st-info-node:hover { border-color: var(--kind); }
+.react-flow__node.dragging .st-info-node { cursor: grabbing; border-color: var(--kind); }
+/* While a box moves, freeze every decorative transition and animation so frames only redraw geometry. */
+.st-canvas.is-dragging :is(.st-info-node, .react-flow__edge-path, .st-flow-label) { transition: none; animation: none; }
 .st-info-node.is-root { border-color: var(--primary); background: linear-gradient(135deg, var(--accent), var(--card)); box-shadow: 0 0 0 4px color-mix(in oklch, var(--primary), transparent 85%), 0 10px 30px rgb(0 0 0 / .4); }
+.st-info-node.is-root::before { background: var(--primary); }
 .st-info-node.is-proposed { border-style: dashed; border-color: var(--warning); }
 .st-info-node.is-rejected { opacity: .55; border-style: dotted; }
 .st-info-node.is-selected { outline: 2px solid var(--primary); outline-offset: 3px; }
-.st-info-node .react-flow__handle { width: 7px; height: 7px; border: 0; background: var(--kind); }
+.st-info-node .react-flow__handle { width: 8px; height: 8px; border: 2px solid var(--card); background: var(--kind); }
+@media (prefers-reduced-motion: reduce) { .st-info-node, .st-flow-edge .react-flow__edge-path, .st-flow-label { transition: none; } }
+
+/* A field that was checked and now passes: soft teal border instead of the error state. */
+.st-field[data-valid] :is(.st-input, .st-select, .st-textarea) { border-color: color-mix(in oklch, var(--primary), transparent 45%); }
+.st-field[data-valid] :is(.st-input, .st-select, .st-textarea):focus-visible { border-color: transparent; }
+
+/* Approximate-location marker: a dot with a ring; the dashed area around it is the uncertainty. */
+.st-point-dot { display: block; width: 16px; height: 16px; border-radius: 9999px; background: var(--primary); border: 3px solid #04121A; box-shadow: 0 0 0 2px var(--primary); cursor: grab; }

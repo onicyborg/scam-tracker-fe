@@ -10,7 +10,7 @@ export default async function ModerationPage() {
     <Page wide>
       <PageHeader eyebrow={me.staffRole === 'SUPER_ADMIN' ? 'Super Admin' : 'Moderator'} title="Moderasi"
         description="Laporan dan informasi tayang langsung. Moderasi bekerja setelah tayang lewat laporan konten dan sanggahan dari pengguna." />
-      <Moderation superAdmin={me.staffRole === 'SUPER_ADMIN'} />
+      <Moderation superAdmin={me.staffRole === 'SUPER_ADMIN'} selfId={me.persona.publicId} />
     </Page>
   );
 }

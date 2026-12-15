@@ -24,8 +24,8 @@ const messages: Record<string, string> = {
   INTEL_LIMIT: 'Canvas sudah mencapai batas 300 informasi.',
   INTEL_ALREADY_DECIDED: 'Usulan ini sudah diputuskan.',
   DECISION_FORBIDDEN: 'Hanya pelapor atau moderator yang bisa memutuskan usulan.',
-  UPLOAD_TYPE_UNSUPPORTED: 'Gunakan berkas JPG, PNG, WEBP, atau PDF.',
-  PAYLOAD_TOO_LARGE: 'Ukuran berkas maksimal 8 MB.',
+  UPLOAD_TYPE_UNSUPPORTED: 'Jenis berkas ini belum didukung. Bukti: JPG, PNG, WEBP, atau PDF. Diskusi juga menerima video dan dokumen Office.',
+  PAYLOAD_TOO_LARGE: 'Berkas terlalu besar. Maksimal 8 MB, atau 20 MB untuk video.',
   INVALID_INPUT: 'Periksa kembali data yang kamu masukkan.',
   INVALID_REQUEST: 'Periksa kembali isian yang ditandai.',
   FORBIDDEN_ORIGIN: 'Permintaan ditolak. Muat ulang halaman lalu coba lagi.',
@@ -39,6 +39,8 @@ const messages: Record<string, string> = {
   REAUTH_REQUIRED: 'Kata sandi atau kode autentikator tidak cocok.',
   EMAIL_UNAVAILABLE: 'Alamat email ini belum bisa digunakan.',
   FLAG_ALREADY_RESOLVED: 'Laporan konten ini sudah ditangani.',
+  OWN_ROLE_LOCKED: 'Peranmu sendiri hanya bisa diubah oleh Super Admin lain.',
+  USER_NOT_FOUND: 'Akun tidak ditemukan atau emailnya belum terverifikasi.',
   CANNOT_SUSPEND_SELF: 'Kamu tidak bisa membatasi akunmu sendiri.',
   INVALID_QRIS: 'Kode QRIS tidak terbaca.',
   QRIS_NMID_MISSING: 'QRIS ini tidak memuat NMID sehingga belum bisa dicek.',
@@ -91,12 +93,23 @@ export async function uploadFile(file: File, purpose: 'EVIDENCE' | 'CHAT' | 'INT
   const created = await api<{ id: string; name: string; status: string }>('/uploads?purpose=' + purpose, {
     method: 'POST', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) },
   });
+  return waitForScan(created.id);
+}
+
+/** Polls the security scan of an upload for about 90 seconds; still PENDING afterwards means the worker is slow or down. */
+export async function waitForScan(id: string) {
   for (let attempt = 0; attempt < 60; attempt++) {
-    const status = await api<{ id: string; status: 'PENDING' | 'CLEAN' | 'REJECTED'; note: string | null }>('/uploads/' + created.id);
+    const status = await api<{ id: string; status: 'PENDING' | 'CLEAN' | 'REJECTED'; note: string | null }>('/uploads/' + id);
     if (status.status !== 'PENDING') return status;
     await new Promise(resolve => setTimeout(resolve, attempt < 5 ? 700 : 1500));
   }
-  return { id: created.id, status: 'PENDING' as const, note: 'Pemeriksaan berkas masih berjalan.' };
+  return { id, status: 'PENDING' as const, note: 'Pemeriksaan keamanan lebih lama dari biasanya.' };
 }
 
 export const uploadAccept = 'image/jpeg,image/png,image/webp,application/pdf';
+/** Chat also takes video and Office documents (the backend refuses them for evidence). */
+export const chatAccept = uploadAccept + ',video/mp4,video/webm,video/quicktime,'
+  + 'application/vnd.openxmlformats-officedocument.wordprocessingml.document,'
+  + 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation';
+export const fileUrl = (id: string, options: { thumb?: boolean; download?: boolean } = {}) =>
+  '/api/v1/files/' + id + (options.thumb ? '?thumb=1' : options.download ? '?download=1' : '');

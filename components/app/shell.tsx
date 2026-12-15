@@ -3,23 +3,30 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
-import { Bell, Compass, FilePlus2, Files, House, Map, Menu, Search, ShieldAlert, UserRound, X, LogIn } from 'lucide-react';
+import { BadgeCheck, Bell, ChevronsUpDown, Compass, ExternalLink, Files, LogOut, Shield, VenetianMask, House, Map, Menu, Search, ShieldAlert, X, LogIn } from 'lucide-react';
+import { DropdownMenu } from 'radix-ui';
 import { BrandLink } from '@/components/brand-link';
 import { Avatar } from '@/components/app/avatar';
 import { Button } from '@/components/ui/button';
 import type { Me } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { SlideIndicator } from '@/components/motion/slide-indicator';
 
 type Item = { href: string; label: string; icon: typeof House; hint: string; when?: 'member' | 'staff' };
-const items: Item[] = [
-  { href: '/beranda', label: 'Beranda', icon: House, hint: 'Ringkasan aktivitasmu', when: 'member' },
-  { href: '/cek', label: 'Cek tujuan', icon: Search, hint: 'Rekening, e-wallet, QRIS, nomor HP' },
-  { href: '/laporan', label: 'Jelajahi laporan', icon: Compass, hint: 'Laporan publik dan diskusinya' },
-  { href: '/laporan-saya', label: 'Laporan saya', icon: Files, hint: 'Laporan yang kamu buat', when: 'member' },
-  { href: '/peta', label: 'Peta', icon: Map, hint: 'Sebaran laporan per wilayah' },
-  { href: '/notifikasi', label: 'Notifikasi', icon: Bell, hint: 'Balasan, usulan, keputusan', when: 'member' },
-  { href: '/akun', label: 'Akun & verifikasi', icon: UserRound, hint: 'Data diri, persona, keamanan', when: 'member' },
-  { href: '/moderasi', label: 'Moderasi', icon: ShieldAlert, hint: 'Antrean laporan konten', when: 'staff' },
+const groups: { label: string; items: Item[] }[] = [
+  { label: 'Telusuri', items: [
+    { href: '/beranda', label: 'Beranda', icon: House, hint: 'Ringkasan aktivitasmu', when: 'member' },
+    { href: '/cek', label: 'Cek tujuan', icon: Search, hint: 'Rekening, e-wallet, QRIS, nomor HP' },
+    { href: '/laporan', label: 'Jelajahi laporan', icon: Compass, hint: 'Laporan publik dan diskusinya' },
+    { href: '/peta', label: 'Peta', icon: Map, hint: 'Sebaran laporan per wilayah' },
+  ] },
+  { label: 'Milikku', items: [
+    { href: '/laporan-saya', label: 'Laporan saya', icon: Files, hint: 'Laporan yang kamu buat', when: 'member' },
+    { href: '/notifikasi', label: 'Notifikasi', icon: Bell, hint: 'Balasan, usulan, keputusan', when: 'member' },
+  ] },
+  { label: 'Staf', items: [
+    { href: '/moderasi', label: 'Moderasi', icon: ShieldAlert, hint: 'Laporan konten, pengguna, staf', when: 'staff' },
+  ] },
 ];
 
 export function AppShell({ me, children }: { me: Me | null; children: ReactNode }) {
@@ -28,47 +35,41 @@ export function AppShell({ me, children }: { me: Me | null; children: ReactNode 
   const [lastPath, setLastPath] = useState(pathname);
   if (lastPath !== pathname) { setLastPath(pathname); setOpen(false); }
   const signedIn = me && !me.recoveryRequired ? me : null;
-  const visible = items.filter(item => !item.when || (item.when === 'member' && signedIn) || (item.when === 'staff' && signedIn?.staffRole));
+  const allowed = (item: Item) => !item.when || (item.when === 'member' && !!signedIn) || (item.when === 'staff' && !!signedIn?.staffRole);
+  const visible = groups.map(group => ({ ...group, items: group.items.filter(allowed) })).filter(group => group.items.length);
   const active = (href: string) => pathname === href || (href !== '/laporan' && pathname.startsWith(href + '/')) || (href === '/laporan' && pathname.startsWith('/laporan/'));
 
   const nav = (
-    <div className="flex h-full flex-col gap-4">
-      <div className="flex items-center justify-between px-3 pt-3"><BrandLink /></div>
-      <div className="px-3">
-        <Button asChild className="h-11 w-full justify-start gap-2 text-[0.95rem] font-semibold">
-          <Link href="/lapor"><FilePlus2 className="size-4" /> Buat laporan</Link>
-        </Button>
-      </div>
-      <nav aria-label="Navigasi utama" className="flex-1 overflow-y-auto px-2">
-        <ul className="space-y-0.5">
-          {visible.map(({ href, label, icon: Icon, hint }) => (
-            <li key={href}>
-              <Link href={href} aria-current={active(href) ? 'page' : undefined}
-                className={cn('group flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors motion-reduce:transition-none',
-                  active(href) ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
-                <Icon className={cn('size-[18px] shrink-0', active(href) && 'text-primary')} aria-hidden="true" />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{label}</span>
-                  <span className="block truncate text-xs text-muted-foreground/80">{hint}</span>
-                </span>
-                {href === '/notifikasi' && !!signedIn?.unreadNotifications &&
-                  <span className="rounded-full bg-warning px-1.5 text-xs font-semibold text-black tabular-nums">{signedIn.unreadNotifications}</span>}
-              </Link>
-            </li>
-          ))}
-        </ul>
+    <div className="flex h-full flex-col gap-2">
+      <div className="flex h-14 items-center px-4"><BrandLink /></div>
+      <nav aria-label="Navigasi utama" className="relative flex-1 overflow-y-auto px-2">
+        <SlideIndicator selector='[aria-current="page"]' className="rounded-lg bg-accent" />
+        {visible.map(group => (
+          <div key={group.label} className="mb-4 last:mb-0">
+            <p className="px-3 pb-1.5 text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">{group.label}</p>
+            <ul className="space-y-0.5">
+              {group.items.map(({ href, label, icon: Icon, hint }) => (
+                <li key={href}>
+                  <Link href={href} aria-current={active(href) ? 'page' : undefined}
+                    className={cn('group relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors motion-reduce:transition-none',
+                      active(href) ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+                    <Icon className={cn('size-[18px] shrink-0', active(href) && 'text-primary')} aria-hidden="true" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">{label}</span>
+                      <span className="block truncate text-xs text-muted-foreground/80">{hint}</span>
+                    </span>
+                    {href === '/notifikasi' && !!signedIn?.unreadNotifications &&
+                      <span className="rounded-full bg-warning px-1.5 text-xs font-semibold text-black tabular-nums">{signedIn.unreadNotifications}</span>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </nav>
       <div className="border-t p-3">
         {signedIn ? (
-          <Link href="/akun?tab=persona" className="flex items-center gap-3 rounded-lg p-2 hover:bg-muted">
-            <Avatar persona={signedIn.persona} size={36} />
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold">@{signedIn.persona.alias}</span>
-              <span className={cn('block text-xs', signedIn.level === 'VERIFIED' ? 'text-primary' : 'text-warning')}>
-                {signedIn.level === 'VERIFIED' ? 'Terverifikasi penuh' : 'Verifikasi belum lengkap'}
-              </span>
-            </span>
-          </Link>
+          <ProfileMenu me={signedIn} current={pathname === '/akun'} onNavigate={() => setOpen(false)} />
         ) : me?.recoveryRequired ? (
           <Link href="/akun?tab=keamanan" className="text-sm text-warning underline">Pulihkan MFA akunmu</Link>
         ) : (
@@ -135,4 +136,66 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: st
 
 export function Page({ children, wide }: { children: ReactNode; wide?: boolean }) {
   return <div className={cn('mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 lg:py-8', wide ? 'max-w-[1500px]' : 'max-w-6xl')}>{children}</div>;
+}
+
+const accountLinks = [
+  { tab: 'verifikasi', label: 'Verifikasi & data diri', icon: BadgeCheck },
+  { tab: 'persona', label: 'Persona publik', icon: VenetianMask },
+  { tab: 'keamanan', label: 'Keamanan', icon: Shield },
+] as const;
+
+/** Account entry at the foot of the sidebar: opens upward with the account sections and sign-out. */
+function ProfileMenu({ me, current, onNavigate }: { me: Extract<Me, { persona: unknown }>; current: boolean; onNavigate(): void }) {
+  const verified = me.level === 'VERIFIED';
+  const item = 'flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-sm outline-none data-[highlighted]:bg-muted data-[highlighted]:text-foreground';
+  async function signOut() {
+    await fetch('/api/auth/sign-out', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => undefined);
+    window.location.replace('/');
+  }
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger className={cn('group flex w-full items-center gap-3 rounded-lg p-2 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary data-[state=open]:bg-muted',
+        current && 'bg-accent')} aria-label={'Menu akun @' + me.persona.alias}>
+        <Avatar persona={me.persona} size={36} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold">@{me.persona.alias}</span>
+          <span className={cn('block text-xs', verified ? 'text-primary' : 'text-warning')}>{verified ? 'Terverifikasi penuh' : 'Verifikasi belum lengkap'}</span>
+        </span>
+        <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content side="top" align="start" sideOffset={8} collisionPadding={12}
+          className="st-menu z-[70] w-[var(--radix-dropdown-menu-trigger-width)] min-w-60 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-[0_18px_48px_-12px_rgb(0_0_0/.6)]">
+          <DropdownMenu.Label className="flex items-center gap-3 px-2.5 py-2">
+            <Avatar persona={me.persona} size={32} />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold">@{me.persona.alias}</span>
+              <span className="block truncate text-xs text-muted-foreground">{me.email}</span>
+            </span>
+          </DropdownMenu.Label>
+          <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <DropdownMenu.Group>
+            <DropdownMenu.Label className="px-2.5 pb-1 pt-1.5 text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">Akun</DropdownMenu.Label>
+            {accountLinks.map(({ tab, label, icon: Icon }) => (
+              <DropdownMenu.Item key={tab} asChild onSelect={onNavigate}>
+                <Link href={'/akun?tab=' + tab} className={item}>
+                  <Icon className="size-4 text-muted-foreground" aria-hidden="true" />{label}
+                  {tab === 'verifikasi' && !verified && <span className="ml-auto size-2 rounded-full bg-warning" aria-label="Belum lengkap" />}
+                </Link>
+              </DropdownMenu.Item>
+            ))}
+            <DropdownMenu.Item asChild onSelect={onNavigate}>
+              <Link href={'/profil/' + me.persona.publicId} className={item}>
+                <ExternalLink className="size-4 text-muted-foreground" aria-hidden="true" />Lihat profil publik
+              </Link>
+            </DropdownMenu.Item>
+          </DropdownMenu.Group>
+          <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <DropdownMenu.Item className={cn(item, 'text-destructive data-[highlighted]:bg-destructive/10 data-[highlighted]:text-destructive')} onSelect={() => void signOut()}>
+            <LogOut className="size-4" aria-hidden="true" />Keluar
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
 }

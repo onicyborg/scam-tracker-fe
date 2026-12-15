@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { LandingNav } from '@/components/motion/landing-nav';
 import { ArrowRight, BadgeCheck, Bell, FileDown, GitBranch, Map, MessagesSquare, Network, ScanSearch, ShieldCheck, Sparkles, Users, VenetianMask } from 'lucide-react';
 import { BrandLink } from '@/components/brand-link';
 import { Checker } from '@/components/app/checker';
@@ -40,9 +41,7 @@ export default async function Landing() {
       <header className="st-nav">
         <div className="st-wrap st-nav-inner">
           <BrandLink />
-          <nav aria-label="Bagian halaman" className="st-nav-links">
-            <a href="#fitur">Fitur</a><a href="#intelligence">Intelligence</a><a href="#cara-kerja">Cara kerja</a><a href="#privasi">Privasi</a><a href="#faq">FAQ</a>
-          </nav>
+          <LandingNav />
           <div className="st-nav-cta">
             {signedIn ? <Link className="st-btn st-btn-primary" href="/beranda">Buka aplikasi <ArrowRight className="size-4" /></Link> : <>
               <Link className="st-btn st-btn-ghost" href="/masuk">Masuk</Link>

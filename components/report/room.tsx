@@ -1,25 +1,32 @@
 'use client';
 
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { io } from 'socket.io-client';
-import { CalendarDays, FileDown, FileText, Flag, Image as ImageIcon, MapPin, MessagesSquare, Network, ShieldCheck, Undo2, Wallet } from 'lucide-react';
+import { CalendarDays, FileDown, FileText, Flag, Image as ImageIcon, MapPin, MessagesSquare, Network, ShieldCheck, Undo2, Wallet, ZoomIn } from 'lucide-react';
 import { sileo } from 'sileo';
 import { Avatar, PersonaName } from '@/components/app/avatar';
 import { EmptyState } from '@/components/app/report-card';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { api, errorMessage } from '@/lib/api';
+import { Lightbox } from '@/components/ui/lightbox';
+import { api, errorMessage, fileUrl } from '@/lib/api';
 import { fileSize, formatDate, rupiah } from '@/lib/format';
 import type { IntelItem, Message, ReportDetail } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { AddInfoDialog } from './add-info';
-import { IntelCanvas } from './canvas';
-import { Discussion, useMessages } from './discussion';
+import { useMessages } from './use-messages';
 import { kindLabel, kindMeta } from './kinds';
+import { SlideIndicator } from '@/components/motion/slide-indicator';
 
 type Tab = 'ringkasan' | 'canvas' | 'diskusi';
+
+// The canvas (React Flow) and the chat are the heavy parts of this page; load each only when its tab opens.
+const panel = () => <div className="h-[min(68dvh,640px)] min-h-[420px] animate-pulse rounded-xl border bg-muted/40 motion-reduce:animate-none" />;
+const IntelCanvas = dynamic(() => import('./canvas').then(m => m.IntelCanvas), { ssr: false, loading: panel });
+const Discussion = dynamic(() => import('./discussion').then(m => m.Discussion), { ssr: false, loading: panel });
 type FlagTarget = { type: 'REPORT' | 'MESSAGE' | 'INTEL'; id: string; label: string };
 
 export function ReportRoom({ code, viewerId }: { code: string; viewerId?: string }) {
@@ -29,7 +36,9 @@ export function ReportRoom({ code, viewerId }: { code: string; viewerId?: string
   const tab = (['canvas', 'diskusi'].includes(params.get('tab') ?? '') ? params.get('tab') : 'ringkasan') as Tab;
   const [report, setReport] = useState<ReportDetail>();
   const [error, setError] = useState<unknown>();
-  const messages = useMessages(code);
+  const [chatOpened, setChatOpened] = useState(tab === 'diskusi');
+  if (tab === 'diskusi' && !chatOpened) setChatOpened(true);
+  const messages = useMessages(code, chatOpened);
   const [adding, setAdding] = useState<{ parentId?: string; source?: { messageId: string; text: string; attachmentId?: string | null } }>();
   const [flag, setFlag] = useState<FlagTarget>();
   const [withdrawing, setWithdrawing] = useState(false);
@@ -52,7 +61,8 @@ export function ReportRoom({ code, viewerId }: { code: string; viewerId?: string
     return () => { socket.emit('leave', code); socket.disconnect(); };
   }, [code, fresh, load]);
 
-  const setTab = (next: Tab) => router.replace(pathname + (next === 'ringkasan' ? '' : '?tab=' + next), { scroll: false });
+  // Tabs only change the query string: use the History API so Next does not refetch the server page on every switch.
+  const setTab = (next: Tab) => window.history.replaceState(null, '', pathname + (next === 'ringkasan' ? '' : '?tab=' + next));
   const signInHref = '/masuk';
 
   if (error) return <EmptyState icon={FileText} title="Laporan tidak tersedia" action={<Button asChild variant="outline"><Link href="/laporan">Kembali ke daftar</Link></Button>}>{errorMessage(error)}</EmptyState>;
@@ -92,6 +102,7 @@ export function ReportRoom({ code, viewerId }: { code: string; viewerId?: string
       </header>
 
       <div className="st-tabs" role="tablist" aria-label="Bagian laporan">
+        <SlideIndicator />
         {tabs.map(({ id, label, icon: Icon, count }) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
           <Icon className="size-4" />{label}{count !== undefined && <span className="rounded-full bg-background/60 px-1.5 text-xs tabular-nums">{count}</span>}
           {id === 'canvas' && proposals > 0 && <span className="size-2 rounded-full bg-warning" aria-label={proposals + ' usulan'} />}
@@ -120,6 +131,8 @@ export function ReportRoom({ code, viewerId }: { code: string; viewerId?: string
 
 function Summary({ report, onOpen }: { report: ReportDetail; onOpen(tab: Tab): void }) {
   const targets = report.intel.filter(item => item.relation === 'Tujuan pembayaran atau kontak pelaku');
+  const images = report.evidence.filter(file => file.mime.startsWith('image/'));
+  const [viewing, setViewing] = useState<number | null>(null);
   const facts = [
     report.incidentDate && { icon: CalendarDays, label: 'Tanggal kejadian', value: formatDate(report.incidentDate) },
     report.lossAmount !== null && { icon: Wallet, label: 'Perkiraan kerugian', value: rupiah(report.lossAmount) },
@@ -136,15 +149,18 @@ function Summary({ report, onOpen }: { report: ReportDetail; onOpen(tab: Tab): v
         </section>
         <section className="st-card p-5">
           <h2 className="font-semibold">Bukti ({report.evidence.length})</h2>
-          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+          <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {report.evidence.map(file => <li key={file.id} className="overflow-hidden rounded-lg border bg-background/40">
-              {file.mime.startsWith('image/') ? <a href={'/api/v1/files/' + file.id} target="_blank" rel="noreferrer">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={'/api/v1/files/' + file.id} alt={file.name} className="h-40 w-full object-cover" loading="lazy" /></a>
-                : <a href={'/api/v1/files/' + file.id + '?download=1'} className="grid h-40 place-items-center text-muted-foreground hover:text-foreground"><FileText className="size-10" /></a>}
-              <p className="flex items-center gap-1.5 truncate px-3 py-2 text-xs text-muted-foreground"><ImageIcon className="size-3.5 shrink-0" />{file.name} · {fileSize(file.size)}</p>
+              {file.mime.startsWith('image/') ? <button type="button" onClick={() => setViewing(images.indexOf(file))} className="group relative block w-full cursor-zoom-in" aria-label={'Perbesar ' + file.name}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- authenticated, permission-checked thumbnail */}
+                <img src={fileUrl(file.id, { thumb: true })} alt={file.name} className="aspect-[4/3] w-full object-cover transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none" loading="lazy" decoding="async" />
+                <span className="absolute inset-0 grid place-items-center bg-black/0 text-white opacity-0 transition-opacity group-hover:bg-black/30 group-hover:opacity-100 group-focus-visible:opacity-100"><ZoomIn className="size-6" /></span>
+              </button>
+                : <a href={fileUrl(file.id, { download: true })} className="grid aspect-[4/3] place-items-center text-muted-foreground hover:text-foreground" aria-label={'Unduh ' + file.name}><FileText className="size-10" /></a>}
+              <p className="flex items-center gap-1.5 px-3 py-2 text-xs text-muted-foreground"><ImageIcon className="size-3.5 shrink-0" /><span className="min-w-0 truncate">{file.name}</span><span className="shrink-0">· {fileSize(file.size)}</span></p>
             </li>)}
           </ul>
+          <Lightbox files={images} index={viewing} onIndexChange={setViewing} onClose={() => setViewing(null)} />
         </section>
       </div>
       <aside className="space-y-5">

@@ -10,6 +10,7 @@ import { relative } from '@/lib/format';
 import type { CheckResult, Reference } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import '@/components/checker/checker.css';
+import { SlideIndicator } from '@/components/motion/slide-indicator';
 
 export const checkTypes = [
   { type: 'BANK', label: 'Rekening bank', short: 'Bank', icon: Landmark },
@@ -67,10 +68,11 @@ export function Checker({ initialType = 'BANK', compact = false, onChecked }: { 
   return (
     <div className="space-y-4">
       <form onSubmit={submit} className="space-y-4" aria-label="Cek tujuan transaksi">
-        <div role="tablist" aria-label="Jenis tujuan" className="grid grid-cols-4 gap-1 rounded-xl border bg-muted p-1">
+        <div role="tablist" aria-label="Jenis tujuan" className="relative grid grid-cols-4 gap-1 rounded-xl border bg-muted p-1">
+          <SlideIndicator className="rounded-lg bg-card shadow-[0_2px_12px_rgb(0_0_0/.35)]" />
           {checkTypes.map(({ type: option, short, label, icon: Icon }) => (
             <button key={option} type="button" role="tab" aria-selected={type === option} aria-label={label} onClick={() => choose(option)}
-              className={cn('flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[0.72rem] font-semibold sm:flex-row sm:gap-1.5 sm:text-sm',
+              className={cn('relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[0.72rem] font-semibold sm:flex-row sm:gap-1.5 sm:text-sm',
                 type === option ? 'bg-card text-foreground shadow-[0_2px_12px_rgb(0_0_0/.35)]' : 'text-muted-foreground hover:text-foreground')}>
               <Icon className={cn('size-4', type === option && 'text-primary')} aria-hidden="true" />{short}
             </button>

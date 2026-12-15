@@ -1,8 +1,12 @@
 'use client';
 
-import { Background, Controls, Handle, MarkerType, Position, ReactFlow, type Edge, type Node, type NodeProps } from '@xyflow/react';
-import { useMemo, useState } from 'react';
-import { CircleCheck, CircleX, CornerDownRight, Flag, HelpCircle, ListTree, Network, Paperclip, Plus, Trash2, X } from 'lucide-react';
+import { BaseEdge, Background, Controls, EdgeLabelRenderer, Handle, MarkerType, Position, ReactFlow, getSmoothStepPath, useNodesState,
+  type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { CircleCheck, CircleX, CornerDownRight, Flag, HelpCircle, LayoutGrid, ListTree, Move, Network, Plus, Trash2, X } from 'lucide-react';
+import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
+import { Lightbox, isMedia } from '@/components/ui/lightbox';
+import { KindDetails } from './intel-details';
 import { sileo } from 'sileo';
 import { Avatar, PersonaName } from '@/components/app/avatar';
 import { Button } from '@/components/ui/button';
@@ -12,8 +16,9 @@ import { formatTime } from '@/lib/format';
 import type { IntelItem, ReportDetail } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { kindLabel, kindMeta, statusText } from './kinds';
+import { SlideIndicator } from '@/components/motion/slide-indicator';
 
-const W = 248, H = 92, GAP_X = 92, GAP_Y = 26;
+const W = 248, H = 92, GAP_X = 230, GAP_Y = 34;
 
 /** Tidy left-to-right tree: leaves stack vertically, parents sit centred on their children. */
 function layout(items: IntelItem[]) {
@@ -33,14 +38,14 @@ function layout(items: IntelItem[]) {
   return pos;
 }
 
-type InfoData = { item: IntelItem; selected: boolean };
-function InfoNode({ data }: NodeProps<Node<InfoData>>) {
+type InfoData = { item: IntelItem };
+const InfoNode = memo(function InfoNode({ data, selected }: NodeProps<Node<InfoData>>) {
   const { item } = data;
   const meta = kindMeta[item.kind] ?? kindMeta.NOTE;
   const Icon = meta.icon;
   const root = item.kind === 'REPORT';
   return (
-    <div className={cn('st-info-node', root && 'is-root', item.status === 'PROPOSED' && 'is-proposed', item.status === 'REJECTED' && 'is-rejected', data.selected && 'is-selected')}
+    <div className={cn('st-info-node', root && 'is-root', item.status === 'PROPOSED' && 'is-proposed', item.status === 'REJECTED' && 'is-rejected', selected && 'is-selected')}
       style={{ ['--kind' as string]: meta.color }}>
       <Handle type="target" position={Position.Left} isConnectable={false} />
       <div className="flex items-center justify-between gap-2">
@@ -56,8 +61,37 @@ function InfoNode({ data }: NodeProps<Node<InfoData>>) {
       <Handle type="source" position={Position.Right} isConnectable={false} />
     </div>
   );
-}
+});
+
+type FlowData = { relation?: string | null; proposed: boolean; active: boolean; dimmed: boolean; moving: boolean };
+/**
+ * Bends right after the source, so the long horizontal run ends at the target and the relation label sits on it,
+ * in the gap between columns instead of under a box. The active path shows a dash flow and a dot travelling to the child.
+ */
+const FlowEdge = memo(function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, data }: EdgeProps<Edge<FlowData>>) {
+  const bend = sourceX + Math.min(32, Math.max(12, (targetX - sourceX) / 6));
+  const [path] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, centerX: bend, borderRadius: 14 });
+  const labelX = (bend + targetX) / 2;
+  return (
+    <g className={cn('st-flow-edge', data?.proposed && 'is-proposed', data?.active && 'is-active', data?.dimmed && 'is-dimmed')}>
+      {data?.active && <path d={path} className="st-flow-glow" />}
+      <BaseEdge id={id} path={path} markerEnd={markerEnd} />
+      {data?.active && data.moving && <circle r="3.5" className="st-flow-dot"><animateMotion dur="1.4s" repeatCount="indefinite" path={path} /></circle>}
+      {data?.relation && <EdgeLabelRenderer>
+        <div className={cn('st-flow-label nodrag nopan', data.active && 'is-active', data.dimmed && 'is-dimmed')}
+          style={{ transform: `translate(-50%, -100%) translate(${labelX}px, ${targetY - 6}px)`, maxWidth: Math.max(90, targetX - bend - 24) }}>
+          {data.relation}
+        </div>
+      </EdgeLabelRenderer>}
+    </g>
+  );
+});
 const nodeTypes = { info: InfoNode };
+const edgeTypes = { flow: FlowEdge };
+const savedKey = (code: string) => 'scamtracker:canvas:' + code;
+function savedPositions(code: string): Record<string, { x: number; y: number }> {
+  try { return JSON.parse(localStorage.getItem(savedKey(code)) ?? '{}'); } catch { return {}; }
+}
 
 export function IntelCanvas({ report, viewerId, onAdd, onChanged, onFlag }: {
   report: ReportDetail; viewerId?: string; onAdd(parentId?: string): void; onChanged(): void; onFlag(item: IntelItem): void;
@@ -74,23 +108,15 @@ export function IntelCanvas({ report, viewerId, onAdd, onChanged, onFlag }: {
   const selected = report.intel.find(item => item.id === selectedId);
   const proposals = report.intel.filter(item => item.status === 'PROPOSED' && !item.hidden).length;
 
-  const { nodes, edges } = useMemo(() => {
-    const pos = layout(visible);
-    const nodes: Node<InfoData>[] = visible.map(item => ({ id: item.id, type: 'info', position: pos.get(item.id) ?? { x: 0, y: 0 },
-      data: { item, selected: item.id === selectedId }, draggable: false, connectable: false, ariaLabel: kindLabel(item.kind) + ' ' + item.label }));
-    const edges: Edge[] = visible.filter(item => item.parentId).map(item => ({
-      id: 'e' + item.id, source: item.parentId!, target: item.id, type: 'smoothstep',
-      label: item.relation ?? undefined, labelBgPadding: [6, 3], labelBgBorderRadius: 4,
-      className: item.status === 'PROPOSED' ? 'is-proposed' : undefined, markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
-    }));
-    return { nodes, edges };
-  }, [visible, selectedId]);
+  const [viewing, setViewing] = useState<string>();
+  const attachment = report.intel.find(item => item.id === viewing);
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <div className="st-tabs !inline-flex" role="tablist" aria-label="Tampilan">
+            <SlideIndicator />
             <button type="button" role="tab" aria-selected={view === 'canvas'} onClick={() => setView('canvas')}><Network className="size-4" /> Canvas</button>
             <button type="button" role="tab" aria-selected={view === 'list'} onClick={() => setView('list')}><ListTree className="size-4" /> Daftar</button>
           </div>
@@ -106,20 +132,15 @@ export function IntelCanvas({ report, viewerId, onAdd, onChanged, onFlag }: {
       </p>}
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
         {view === 'canvas' ? (
-          <div className="st-canvas h-[min(68dvh,640px)] min-h-[420px] overflow-hidden rounded-xl border">
-            <ReactFlow key={nodes.length} nodes={nodes} edges={edges} nodeTypes={nodeTypes} colorMode="dark" fitView fitViewOptions={{ padding: 0.2, maxZoom: 1.1 }}
-              minZoom={0.25} maxZoom={1.6} nodesDraggable={false} nodesConnectable={false} edgesFocusable={false} proOptions={{ hideAttribution: true }}
-              onNodeClick={(_, node) => setSelectedId(node.id)} onPaneClick={() => setSelectedId(undefined)}>
-              <Background gap={22} size={1.2} color="var(--grid-dot)" />
-              <Controls showInteractive={false} position="bottom-left" />
-            </ReactFlow>
-          </div>
+          <Graph code={report.code} items={visible} selectedId={selectedId} onSelect={setSelectedId} />
         ) : <TreeList items={visible} selectedId={selectedId} onSelect={setSelectedId} />}
         <aside className="st-card h-fit p-4" aria-live="polite">
-          {selected ? <Details item={selected} report={report} viewerId={viewerId} onClose={() => setSelectedId(undefined)} onAdd={onAdd} onChanged={onChanged} onFlag={onFlag} />
+          {selected ? <Details item={selected} report={report} viewerId={viewerId} onClose={() => setSelectedId(undefined)} onAdd={onAdd} onChanged={onChanged} onFlag={onFlag} onView={() => setViewing(selected.id)} />
             : <Legend />}
         </aside>
       </div>
+      {attachment?.attachment && isMedia(attachment.attachment) && <Lightbox files={[attachment.attachment]}
+        index={0} onIndexChange={() => undefined} onClose={() => setViewing(undefined)} />}
       <Dialog open={explain} onOpenChange={setExplain} title="Apa itu informasi di canvas?" description="Canvas adalah peta petunjuk tentang pelaku dalam satu laporan.">
         <div className="space-y-3 text-sm leading-relaxed text-muted-foreground">
           <p><strong className="text-foreground">Informasi</strong> adalah satu kepingan petunjuk: nomor rekening, nomor WhatsApp, akun media sosial, lokasi, atau bukti.</p>
@@ -132,6 +153,75 @@ export function IntelCanvas({ report, viewerId, onAdd, onChanged, onFlag }: {
   );
 }
 
+/**
+ * The React Flow view in its own memoised component: dragging updates only this subtree, not the toolbar or detail panel.
+ * Edge highlight effects pause while a box is being dragged so each frame stays cheap.
+ */
+const Graph = memo(function Graph({ code, items, selectedId, onSelect }: { code: string; items: IntelItem[]; selectedId?: string; onSelect(id?: string): void }) {
+  const reduced = usePrefersReducedMotion();
+  const [hoveredId, setHoveredId] = useState<string>();
+  const [dragging, setDragging] = useState(false);
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node<InfoData>>([]);
+
+  // Keep positions the user dragged (saved per report on this device); new information gets its tidy-layout spot.
+  useEffect(() => {
+    const pos = layout(items);
+    const saved = savedPositions(code);
+    setNodes(current => {
+      const known = new Map(current.map(node => [node.id, node]));
+      return items.map(item => ({
+        id: item.id, type: 'info', data: { item }, connectable: false, selected: item.id === selectedId,
+        position: known.get(item.id)?.position ?? saved[item.id] ?? pos.get(item.id) ?? { x: 0, y: 0 },
+        ariaLabel: kindLabel(item.kind) + ' ' + item.label,
+      }));
+    });
+  }, [items, code, setNodes, selectedId]);
+
+  const activeId = dragging ? undefined : hoveredId ?? selectedId;
+  const edges = useMemo<Edge<FlowData>[]>(() => items.filter(item => item.parentId).map(item => {
+    const active = !!activeId && (item.id === activeId || item.parentId === activeId);
+    return {
+      id: 'e' + item.id, source: item.parentId!, target: item.id, type: 'flow', zIndex: active ? 1 : 0,
+      data: { relation: item.relation, proposed: item.status === 'PROPOSED', active, dimmed: !!activeId && !active, moving: !reduced },
+      markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color: active ? 'var(--primary)' : item.status === 'PROPOSED' ? 'var(--warning)' : '#3b6476' },
+    };
+  }), [items, activeId, reduced]);
+
+  const tidy = useCallback(() => {
+    localStorage.removeItem(savedKey(code));
+    const pos = layout(items);
+    setNodes(current => current.map(node => ({ ...node, position: pos.get(node.id) ?? node.position })));
+  }, [code, items, setNodes]);
+  const handlers = useMemo(() => ({
+    onNodeClick: (_: unknown, node: Node) => onSelect(node.id),
+    onPaneClick: () => onSelect(undefined),
+    onNodeMouseEnter: (_: unknown, node: Node) => setHoveredId(node.id),
+    onNodeMouseLeave: () => setHoveredId(undefined),
+    onNodeDragStart: () => setDragging(true),
+    onNodeDragStop: (_: unknown, _node: Node, dragged: Node[]) => {
+      setDragging(false);
+      localStorage.setItem(savedKey(code), JSON.stringify({ ...savedPositions(code), ...Object.fromEntries(dragged.map(n => [n.id, n.position])) }));
+    },
+  }), [code, onSelect]);
+
+  return (
+    <div className={cn('st-canvas relative h-[min(68dvh,640px)] min-h-[420px] overflow-hidden rounded-xl border', dragging && 'is-dragging')}>
+      {nodes.length > 0 && <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} colorMode="dark"
+        fitView fitViewOptions={fitViewOptions} minZoom={0.25} maxZoom={1.6} nodesConnectable={false} edgesFocusable={false} elementsSelectable
+        proOptions={proOptions} {...handlers}>
+        <Background gap={22} size={1.2} color="var(--grid-dot)" />
+        <Controls showInteractive={false} position="bottom-left" />
+      </ReactFlow>}
+      <div className="absolute right-3 top-3 z-10 flex items-center gap-2">
+        <span className="hidden items-center gap-1.5 rounded-md border bg-card px-2 py-1 text-xs text-muted-foreground sm:flex"><Move className="size-3.5" /> Seret kotak untuk mengatur posisi</span>
+        <Button size="sm" variant="outline" className="bg-card" onClick={tidy}><LayoutGrid className="size-4" /> Rapikan</Button>
+      </div>
+    </div>
+  );
+});
+const fitViewOptions = { padding: 0.2, maxZoom: 1.1 };
+const proOptions = { hideAttribution: true };
+
 function Legend() {
   return <div className="space-y-3 text-sm">
     <p className="font-semibold">Cara membaca canvas</p>
@@ -139,6 +229,7 @@ function Legend() {
       <li className="flex gap-2"><span className="mt-1 h-3 w-5 shrink-0 rounded border-2 border-primary" />Kotak bergaris penuh: informasi yang sudah disetujui.</li>
       <li className="flex gap-2"><span className="mt-1 h-3 w-5 shrink-0 rounded border-2 border-dashed border-warning" />Garis putus-putus: usulan yang menunggu persetujuan.</li>
       <li className="flex gap-2"><CornerDownRight className="mt-0.5 size-4 shrink-0 text-primary" />Panah menunjukkan hubungan; keterangannya tertulis di garis.</li>
+      <li className="flex gap-2"><Move className="mt-0.5 size-4 shrink-0 text-primary" />Arahkan kursor atau klik kotak untuk melihat alurnya. Kotak bisa diseret; posisinya tersimpan di perangkat ini.</li>
     </ul>
     <p className="text-muted-foreground">Klik salah satu kotak untuk melihat detail, menambah informasi terkait, atau meninjau usulan.</p>
   </div>;
@@ -167,8 +258,8 @@ function TreeList({ items, selectedId, onSelect }: { items: IntelItem[]; selecte
   return <div className="st-card max-h-[68dvh] overflow-y-auto p-3">{render(null, 0)}</div>;
 }
 
-function Details({ item, report, viewerId, onClose, onAdd, onChanged, onFlag }: {
-  item: IntelItem; report: ReportDetail; viewerId?: string; onClose(): void; onAdd(parentId?: string): void; onChanged(): void; onFlag(item: IntelItem): void;
+function Details({ item, report, viewerId, onClose, onAdd, onChanged, onFlag, onView }: {
+  item: IntelItem; report: ReportDetail; viewerId?: string; onClose(): void; onAdd(parentId?: string): void; onChanged(): void; onFlag(item: IntelItem): void; onView(): void;
 }) {
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(false);
@@ -200,8 +291,8 @@ function Details({ item, report, viewerId, onClose, onAdd, onChanged, onFlag }: 
         <p className="font-medium">{kindLabel(parent.kind)}: {parent.label}</p>
         {item.relation && <p className="mt-1 text-muted-foreground">↳ {item.relation}</p>}
       </div>}
+      {item.kind !== 'REPORT' && <KindDetails item={item} signedIn={report.viewer.signedIn} onView={onView} />}
       {item.note && <p className="whitespace-pre-wrap rounded-lg bg-muted p-3 leading-relaxed">{item.note}</p>}
-      {item.attachmentId && <a href={'/api/v1/files/' + item.attachmentId} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-primary underline"><Paperclip className="size-4" /> Lihat berkas bukti</a>}
       {item.decisionNote && <p className="text-muted-foreground">Catatan keputusan: {item.decisionNote}</p>}
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Avatar persona={item.author} size={22} className="rounded" /><span>Ditambahkan <PersonaName persona={item.author} /> · {formatTime(item.createdAt)}</span>

@@ -2,15 +2,19 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
+import { subYears } from 'date-fns';
 import { BadgeCheck, Check, Dices, Eye, EyeOff, KeyRound, LogOut, Mail, MessageCircle, Shield, UserRound, VenetianMask } from 'lucide-react';
 import { sileo } from 'sileo';
 import { Avatar, avatarPalette } from '@/components/app/avatar';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
+import { PasswordInput } from '@/components/ui/password-input';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import type { Me, PrivateProfile, SignedIn } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { MfaForm } from './mfa-form';
 import { SessionList } from './session-list';
+import { SlideIndicator } from '@/components/motion/slide-indicator';
 
 type Tab = 'verifikasi' | 'persona' | 'keamanan';
 
@@ -27,7 +31,7 @@ export function AccountPage({ me }: { me: Me }) {
   ];
   return (
     <div className="space-y-5">
-      <div className="st-tabs" role="tablist">{tabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={tab === id}
+      <div className="st-tabs" role="tablist"><SlideIndicator />{tabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={tab === id}
         onClick={() => router.replace('/akun?tab=' + id, { scroll: false })}><Icon className="size-4" />{label}</button>)}</div>
       {tab === 'verifikasi' && <Verification me={me} onChange={() => router.refresh()} />}
       {tab === 'persona' && <PersonaEditor me={me} onChange={() => router.refresh()} />}
@@ -106,7 +110,11 @@ function ProfileForm({ profile, onChange }: { profile: PrivateProfile | null; on
   const [form, setForm] = useState({ fullName: profile?.fullName ?? '', birthDate: profile?.birthDate ?? '', gender: profile?.gender ?? '', city: profile?.city ?? '', occupation: profile?.occupation ?? '', about: profile?.about ?? '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
-  const set = (key: keyof typeof form, value: string) => setForm(current => ({ ...current, [key]: value }));
+  const set = (key: keyof typeof form, value: string) => {
+    setForm(current => ({ ...current, [key]: value }));
+    // A server error belongs to the value that was sent; editing the field clears it.
+    setErrors(current => key in current ? Object.fromEntries(Object.entries(current).filter(([k]) => k !== key)) : current);
+  };
   async function save(event: FormEvent) {
     event.preventDefault(); setPending(true); setErrors({});
     try { await api('/me/profile', { method: 'PUT', body: { ...form, city: form.city || null, occupation: form.occupation || null, about: form.about || null } });
@@ -126,7 +134,8 @@ function ProfileForm({ profile, onChange }: { profile: PrivateProfile | null; on
       <input id="fullName" className="st-input" autoComplete="name" required maxLength={100} value={form.fullName} aria-invalid={!!errors.fullName} onChange={e => set('fullName', e.target.value)} />
       {errors.fullName && <p className="st-error">{errors.fullName}</p>}</div>
     <div className="st-field"><label htmlFor="birthDate">Tanggal lahir</label>
-      <input id="birthDate" type="date" className="st-input" required autoComplete="bday" value={form.birthDate} aria-invalid={!!errors.birthDate} onChange={e => set('birthDate', e.target.value)} />
+      <DatePicker id="birthDate" required value={form.birthDate} invalid={!!errors.birthDate} onChange={value => set('birthDate', value)}
+        max={subYears(new Date(), 13)} min={subYears(new Date(), 110)} yearNavigation placeholder="Pilih tanggal lahir" />
       {errors.birthDate && <p className="st-error">{errors.birthDate}</p>}</div>
     <fieldset className="st-field"><legend className="st-label mb-1.5">Gender</legend>
       <div className="flex gap-2">{([['MALE', 'Laki-laki'], ['FEMALE', 'Perempuan']] as const).map(([value, label]) =>
@@ -159,7 +168,7 @@ function PersonaEditor({ me, onChange }: { me: SignedIn; onChange(): void }) {
       <form onSubmit={save} className="st-card space-y-5 p-5">
         <div className="st-field"><label htmlFor="alias">Alias publik</label>
           <div className="flex items-center"><span className="grid h-11 place-items-center rounded-l-lg border border-r-0 bg-muted px-3 text-muted-foreground">@</span>
-            <input id="alias" className="st-input !rounded-l-none" value={alias} maxLength={30} pattern="[a-z0-9][a-z0-9_\-]{2,29}" onChange={e => setAlias(e.target.value.toLowerCase())} /></div>
+            <input id="alias" className="st-input !rounded-l-none" value={alias} maxLength={30} pattern="[a-z0-9][a-z0-9_\-]{2,29}" aria-invalid={!!error} onChange={e => { setAlias(e.target.value.toLowerCase()); setError(''); }} /></div>
           <p className="st-hint">3–30 karakter: huruf kecil, angka, tanda minus, atau garis bawah. Jangan gunakan nama asli.</p></div>
         <div className="st-field"><span className="st-label">Pola avatar</span>
           <div className="flex items-center gap-3"><Avatar persona={{ alias, avatarSeed: seed, avatarColor: color }} size={64} className="rounded-xl" />
@@ -188,8 +197,13 @@ function Security({ me }: { me: SignedIn }) {
   const [error, setError] = useState('');
   async function changeEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setPending(true); setError('');
-    const data = Object.fromEntries(new FormData(event.currentTarget));
-    try { await api('/me/email/change', { body: data }); sileo.success({ title: 'Tautan konfirmasi dikirim ke email baru' }); event.currentTarget.reset(); }
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    try {
+      await api('/me/email/change', { body: { email: data.get('newEmail'), password: data.get('password') } });
+      sileo.success({ title: 'Tautan konfirmasi dikirim ke email baru' });
+      form.reset();
+    }
     catch (cause) { setError(errorMessage(cause)); } finally { setPending(false); }
   }
   async function signOut() {
@@ -202,8 +216,9 @@ function Security({ me }: { me: SignedIn }) {
         <h2><Mail size={20} aria-hidden="true" /> Ganti email</h2>
         <p className="security-panel-intro">Email saat ini: {me.email}. Konfirmasi dari alamat email baru.</p>
         <form className="space-y-3" onSubmit={changeEmail}>
-          <div className="st-field"><label htmlFor="new-email">Email baru</label><input id="new-email" name="email" type="email" className="st-input" required maxLength={254} /></div>
-          <div className="st-field"><label htmlFor="current-password">Kata sandi saat ini</label><input id="current-password" name="password" type="password" className="st-input" autoComplete="current-password" required maxLength={128} /></div>
+          <div className="st-field"><label htmlFor="new-email">Email baru</label><input id="new-email" name="newEmail" type="email" className="st-input" required maxLength={254}
+            autoComplete="off" data-1p-ignore data-lpignore="true" data-bwignore spellCheck={false} /></div>
+          <div className="st-field"><label htmlFor="current-password">Kata sandi saat ini</label><PasswordInput id="current-password" name="password" className="st-input" autoComplete="current-password" required maxLength={128} /></div>
           {error && <p role="alert" className="st-error">{error}</p>}
           <Button type="submit" disabled={pending}><KeyRound className="size-4" /> Kirim tautan konfirmasi</Button>
         </form>

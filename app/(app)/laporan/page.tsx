@@ -50,18 +50,18 @@ export default function BrowsePage() {
       <PageHeader eyebrow="Laporan publik" title="Jelajahi laporan"
         description="Setiap laporan punya canvas Intelligence dan ruang diskusi. Buka laporan untuk melihat bukti, informasi terkait pelaku, dan ikut membantu."
         actions={<Button asChild><Link href="/lapor"><FilePlus2 className="size-4" /> Buat laporan</Link></Button>} />
-      <form className="mb-5 flex flex-col gap-2 sm:flex-row" onSubmit={event => { event.preventDefault(); setSubmitted(query.trim()); }} role="search">
+      <form className="st-card mb-5 flex flex-col gap-2 p-2 sm:flex-row sm:items-center" onSubmit={event => { event.preventDefault(); setSubmitted(query.trim()); }} role="search">
         <label htmlFor="cari" className="sr-only">Cari laporan</label>
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <input id="cari" className="st-input pl-9" placeholder="Cari judul, kronologi, atau kode laporan (ST…)" value={query} onChange={event => setQuery(event.target.value)} />
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <input id="cari" type="search" className="st-input pl-10" placeholder="Cari judul, kronologi, atau kode laporan (ST…)" value={query} onChange={event => setQuery(event.target.value)} />
         </div>
         <label htmlFor="kategori" className="sr-only">Kategori</label>
-        <select id="kategori" className="st-select sm:w-56" value={category} onChange={event => setCategory(event.target.value)}>
+        <select id="kategori" className="st-select sm:w-60 sm:shrink-0" value={category} onChange={event => setCategory(event.target.value)}>
           <option value="">Semua kategori</option>
           {reference?.categories.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
         </select>
-        <Button type="submit" variant="outline" className="h-11">Cari</Button>
+        <Button type="submit" className="h-11 px-5"><Search className="size-4" aria-hidden="true" /> Cari</Button>
       </form>
       {error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
       {!list && !error && <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-44 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" />)}</div>}
