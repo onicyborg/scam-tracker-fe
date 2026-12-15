@@ -3,10 +3,12 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { subYears } from 'date-fns';
 import { ArrowLeft, ArrowRight, Check, CircleAlert, FileText, Loader2, Plus, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { sileo } from 'sileo';
 import { loadReference } from '@/components/app/checker';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import { api, ApiError, errorMessage, uploadAccept, uploadFile } from '@/lib/api';
 import { fileSize, rupiah } from '@/lib/format';
 import type { Reference } from '@/lib/types';
@@ -128,7 +130,8 @@ export function ReportWizard() {
               </select>
             </Field>
             <Field id="incidentDate" label="Tanggal kejadian (opsional)" error={errors.incidentDate}>
-              <input id="incidentDate" type="date" className="st-input" max={new Date().toISOString().slice(0, 10)} value={draft.incidentDate} onChange={e => set('incidentDate', e.target.value)} />
+              <DatePicker id="incidentDate" value={draft.incidentDate} onChange={value => set('incidentDate', value)} max={new Date()}
+                min={subYears(new Date(), 20)} yearNavigation invalid={!!errors.incidentDate} placeholder="Pilih tanggal kejadian" />
             </Field>
             <Field id="lossAmount" label="Perkiraan kerugian (opsional)" hint="Dalam rupiah, tanpa titik.">
               <input id="lossAmount" inputMode="numeric" className="st-input" value={draft.lossAmount} onChange={e => set('lossAmount', e.target.value.replace(/\D/g, '').slice(0, 13))} placeholder="contoh: 3500000" />

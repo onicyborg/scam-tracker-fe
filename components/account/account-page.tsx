@@ -2,10 +2,12 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
+import { subYears } from 'date-fns';
 import { BadgeCheck, Check, Dices, Eye, EyeOff, KeyRound, LogOut, Mail, MessageCircle, Shield, UserRound, VenetianMask } from 'lucide-react';
 import { sileo } from 'sileo';
 import { Avatar, avatarPalette } from '@/components/app/avatar';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import { PasswordInput } from '@/components/ui/password-input';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import type { Me, PrivateProfile, SignedIn } from '@/lib/types';
@@ -127,7 +129,8 @@ function ProfileForm({ profile, onChange }: { profile: PrivateProfile | null; on
       <input id="fullName" className="st-input" autoComplete="name" required maxLength={100} value={form.fullName} aria-invalid={!!errors.fullName} onChange={e => set('fullName', e.target.value)} />
       {errors.fullName && <p className="st-error">{errors.fullName}</p>}</div>
     <div className="st-field"><label htmlFor="birthDate">Tanggal lahir</label>
-      <input id="birthDate" type="date" className="st-input" required autoComplete="bday" value={form.birthDate} aria-invalid={!!errors.birthDate} onChange={e => set('birthDate', e.target.value)} />
+      <DatePicker id="birthDate" required value={form.birthDate} invalid={!!errors.birthDate} onChange={value => set('birthDate', value)}
+        max={subYears(new Date(), 13)} min={subYears(new Date(), 110)} yearNavigation placeholder="Pilih tanggal lahir" />
       {errors.birthDate && <p className="st-error">{errors.birthDate}</p>}</div>
     <fieldset className="st-field"><legend className="st-label mb-1.5">Gender</legend>
       <div className="flex gap-2">{([['MALE', 'Laki-laki'], ['FEMALE', 'Perempuan']] as const).map(([value, label]) =>
