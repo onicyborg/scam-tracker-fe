@@ -4,12 +4,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { subYears } from 'date-fns';
-import { ArrowLeft, ArrowRight, Check, CircleAlert, CircleCheck, FileText, Loader2, Plus, ShieldCheck, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CircleAlert, CircleCheck, Clock, RefreshCw, FileText, Loader2, Plus, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { sileo } from 'sileo';
 import { loadReference } from '@/components/app/checker';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
-import { api, ApiError, errorMessage, uploadAccept, uploadFile } from '@/lib/api';
+import { api, ApiError, errorMessage, uploadAccept, uploadFile, waitForScan } from '@/lib/api';
 import { fileSize, rupiah } from '@/lib/format';
 import type { Reference } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -97,6 +97,16 @@ export function ReportWizard() {
       } catch (cause) {
         setEvidence(current => current.map(e => e.key === key ? { ...e, status: 'REJECTED', note: errorMessage(cause) } : e));
       }
+    }
+  }
+
+  async function recheck(key: string, id: string) {
+    setEvidence(current => current.map(e => e.key === key ? { ...e, status: 'UPLOADING', note: null } : e));
+    try {
+      const result = await waitForScan(id);
+      setEvidence(current => current.map(e => e.key === key ? { ...e, status: result.status, note: result.note } : e));
+    } catch (cause) {
+      setEvidence(current => current.map(e => e.key === key ? { ...e, status: 'PENDING', note: errorMessage(cause) } : e));
     }
   }
 
@@ -208,9 +218,10 @@ export function ReportWizard() {
           </label>
           {errors.attachmentIds && <p className="st-error" role="alert">{errors.attachmentIds}</p>}
           <ul className="space-y-2">{evidence.map(file => <li key={file.key} className="flex items-center gap-3 rounded-lg border p-3 text-sm">
-            {file.status === 'CLEAN' ? <Check className="size-5 text-primary" /> : file.status === 'REJECTED' ? <CircleAlert className="size-5 text-destructive" /> : <Loader2 className="size-5 animate-spin text-muted-foreground motion-reduce:animate-none" />}
+            {file.status === 'CLEAN' ? <Check className="size-5 text-primary" /> : file.status === 'REJECTED' ? <CircleAlert className="size-5 text-destructive" /> : file.status === 'PENDING' ? <Clock className="size-5 text-warning" /> : <Loader2 className="size-5 animate-spin text-muted-foreground motion-reduce:animate-none" />}
             <span className="min-w-0 flex-1"><span className="block truncate font-medium">{file.name}</span>
-              <span className="text-xs text-muted-foreground">{fileSize(file.size)} · {file.status === 'CLEAN' ? 'Lolos pemeriksaan' : file.status === 'REJECTED' ? file.note ?? 'Ditolak' : 'Memeriksa keamanan…'}</span></span>
+              <span className="text-xs text-muted-foreground">{fileSize(file.size)} · {file.status === 'CLEAN' ? 'Lolos pemeriksaan' : file.status === 'REJECTED' ? file.note ?? 'Ditolak' : file.status === 'PENDING' ? file.note ?? 'Pemeriksaan belum selesai.' : 'Memeriksa keamanan…'}</span></span>
+            {file.status === 'PENDING' && file.id && <Button size="sm" variant="outline" onClick={() => void recheck(file.key, file.id!)}><RefreshCw className="size-4" /> Cek lagi</Button>}
             <Button size="icon-sm" variant="ghost" aria-label={'Hapus ' + file.name} onClick={() => { setEvidence(list => list.filter(e => e.key !== file.key)); forget(k => k === 'attachmentIds'); }}><Trash2 /></Button>
           </li>)}</ul>
         </div>}

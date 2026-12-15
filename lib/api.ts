@@ -93,12 +93,17 @@ export async function uploadFile(file: File, purpose: 'EVIDENCE' | 'CHAT' | 'INT
   const created = await api<{ id: string; name: string; status: string }>('/uploads?purpose=' + purpose, {
     method: 'POST', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) },
   });
+  return waitForScan(created.id);
+}
+
+/** Polls the security scan of an upload for about 90 seconds; still PENDING afterwards means the worker is slow or down. */
+export async function waitForScan(id: string) {
   for (let attempt = 0; attempt < 60; attempt++) {
-    const status = await api<{ id: string; status: 'PENDING' | 'CLEAN' | 'REJECTED'; note: string | null }>('/uploads/' + created.id);
+    const status = await api<{ id: string; status: 'PENDING' | 'CLEAN' | 'REJECTED'; note: string | null }>('/uploads/' + id);
     if (status.status !== 'PENDING') return status;
     await new Promise(resolve => setTimeout(resolve, attempt < 5 ? 700 : 1500));
   }
-  return { id: created.id, status: 'PENDING' as const, note: 'Pemeriksaan berkas masih berjalan.' };
+  return { id, status: 'PENDING' as const, note: 'Pemeriksaan keamanan lebih lama dari biasanya.' };
 }
 
 export const uploadAccept = 'image/jpeg,image/png,image/webp,application/pdf';
