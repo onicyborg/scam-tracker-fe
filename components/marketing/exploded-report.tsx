@@ -1,94 +1,54 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { ClipboardCheck, FileText, Layers3, ListOrdered } from 'lucide-react';
-import type { gsap } from 'gsap';
+import { FileDown, FileText, ImageIcon, Landmark, Network } from 'lucide-react';
 
-const plates = [FileText, ListOrdered, ClipboardCheck, Layers3];
-const motionQuery = '(min-width: 840px) and (prefers-reduced-motion: no-preference)';
+const layers = [
+  { icon: FileDown, title: 'Dokumen PDF', text: 'Seluruh isi canvas dan sidik jari bukti, siap dibawa ke pihak berwajib.', tone: '#FBBF24' },
+  { icon: Network, title: 'Canvas Intelligence', text: 'Komunitas menyambungkan rekening, e-wallet, nomor, dan akun lain milik pelaku.', tone: '#C4B5FD' },
+  { icon: Landmark, title: 'Tujuan pembayaran', text: 'Rekening, e-wallet, QRIS, dan nomor pelaku. Langsung bisa dicek orang lain.', tone: '#7DD3FC' },
+  { icon: ImageIcon, title: 'Bukti terperiksa', text: 'Dipindai antivirus, metadata foto dihapus, dicatat sidik jari SHA-256-nya.', tone: '#BEF264' },
+  { icon: FileText, title: 'Kronologi pelapor', text: 'Cerita dari pelapor terverifikasi yang tampil dengan persona samaran.', tone: '#2DD4BF' },
+];
 
+/** Scroll-linked (never pinned) explosion of one report into its layers. Flat list on small screens and reduced motion. */
 export function ExplodedReport() {
-  const stage = useRef<HTMLDivElement>(null);
-
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const element = stage.current;
-    if (!element || !('IntersectionObserver' in window) || !CSS.supports('transform-style', 'preserve-3d')) return;
-    const diagram = element;
-    const media = window.matchMedia(motionQuery);
-    let cleanup: (() => void) | undefined;
-
-    function update() {
-      cleanup?.();
-      cleanup = undefined;
-      if (!media.matches) return;
-
-      let cancelled = false;
-      let context: gsap.Context | undefined;
-      let separation: gsap.core.Tween | undefined;
-      let frame: number | undefined;
-      let previousProgress: number | undefined;
-
-      function syncWithScroll() {
-        frame = undefined;
-        const viewport = window.innerHeight;
-        const top = diagram.getBoundingClientRect().top;
-        const progress = Math.max(0, Math.min(1, (viewport * 0.94 - top) / (viewport * 0.62)));
-        if (progress !== previousProgress) separation?.progress(progress);
-        previousProgress = progress;
-      }
-
-      function scheduleRender() {
-        frame ??= requestAnimationFrame(syncWithScroll);
-      }
-
-      const observer = new IntersectionObserver(entries => {
-        if (!entries.some(entry => entry.isIntersecting)) return;
-        observer.disconnect();
-
-        void import('gsap').then(({ gsap }) => {
-          if (cancelled) return;
-          context = gsap.context(() => {
-            separation = gsap.to('[data-report-layer]', {
-              z: (index: number) => (1.5 - index) * 82,
-              paused: true,
-              ease: 'none',
-            });
-          }, diagram);
-          syncWithScroll();
-          window.addEventListener('scroll', scheduleRender, { passive: true });
-          window.addEventListener('resize', scheduleRender);
-        }).catch(() => { /* A failed animation leaves the report steps readable. */ });
-      }, { rootMargin: '160px 0px' });
-
-      observer.observe(diagram);
-      cleanup = () => {
-        cancelled = true;
-        observer.disconnect();
-        window.removeEventListener('scroll', scheduleRender);
-        window.removeEventListener('resize', scheduleRender);
-        if (frame !== undefined) cancelAnimationFrame(frame);
-        context?.revert();
-      };
-    }
-
-    update();
-    media.addEventListener('change', update);
-    return () => {
-      media.removeEventListener('change', update);
-      cleanup?.();
+    const element = ref.current;
+    if (!element || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const box = element.getBoundingClientRect();
+      const progress = Math.min(Math.max((innerHeight - box.top) / (innerHeight * 0.9 + box.height * 0.35), 0), 1);
+      element.style.setProperty('--p', progress.toFixed(3));
     };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+    update();
+    addEventListener('scroll', schedule, { passive: true });
+    addEventListener('resize', schedule);
+    return () => { removeEventListener('scroll', schedule); removeEventListener('resize', schedule); cancelAnimationFrame(frame); };
   }, []);
-
   return (
-    <div className="report-visual" ref={stage} aria-hidden="true">
-      <div className="report-stack">
-        {plates.map((Icon, index) => (
-          <div key={index} className="report-layer" data-report-layer style={{ transform: `translateZ(${(1.5 - index) * 10}px)` }}>
-            <span className="report-layer-icon"><Icon size={29} strokeWidth={1.7} /></span>
-            <span className="report-layer-marks"><i /><i /><i /></span>
-          </div>
-        ))}
+    <div ref={ref} className="st-ev" style={{ ['--p' as string]: 0 }}>
+      <div className="st-ev-stage" aria-hidden="true">
+        <div className="st-ev-stack">
+          {layers.map((layer, index) => {
+            const depth = layers.length - 1 - index;
+            return <div key={layer.title} className="st-ev-layer" style={{ ['--depth' as string]: depth, ['--tone' as string]: layer.tone }}>
+              <i className="st-ev-lines" />
+              <span className="flex items-center gap-2"><layer.icon className="size-5" />{layer.title}</span>
+            </div>;
+          })}
+        </div>
       </div>
+      <ol className="st-ev-legend">
+        {[...layers].reverse().map((layer, index) => <li key={layer.title} style={{ ['--i' as string]: index, ['--tone' as string]: layer.tone }}>
+          <span className="st-ev-num">{index + 1}</span>
+          <div><h3>{layer.title}</h3><p>{layer.text}</p></div>
+        </li>)}
+      </ol>
     </div>
   );
 }

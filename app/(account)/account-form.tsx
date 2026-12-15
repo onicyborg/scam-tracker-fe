@@ -7,18 +7,18 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { KeyRound, LockKeyhole, LogIn, UserRoundPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { AccountHeading } from './account-heading';
-import { AccountInput } from './account-input';
+import { AccountHeading } from '@/components/account/account-heading';
+import { AccountInput } from '@/components/account/account-input';
 
 const fields = {
-  name: { label: 'Alias', type: 'text', autocomplete: 'nickname' },
+  name: { label: 'Alias publik (3–30 huruf kecil, angka, - atau _)', type: 'text', autocomplete: 'nickname' },
   email: { label: 'Email', type: 'email', autocomplete: 'email' },
   password: { label: 'Kata sandi', type: 'password', autocomplete: 'current-password' },
   newPassword: { label: 'Kata sandi baru', type: 'password', autocomplete: 'new-password' },
 } as const;
 
 const forms = {
-  register: { title: 'Buat akun', icon: UserRoundPlus, description: 'Pilih alias untuk profilmu, lalu verifikasi alamat email.', action: 'Daftar', endpoint: 'sign-up/email', fields: ['name', 'email', 'password'] },
+  register: { title: 'Buat akun', icon: UserRoundPlus, description: 'Alias adalah nama samaran yang tampil ke publik. Kamu bisa mengubahnya nanti.', action: 'Daftar', endpoint: 'sign-up/email', fields: ['name', 'email', 'password'] },
   login: { title: 'Masuk', icon: LogIn, description: 'Gunakan email yang terdaftar di ScamTracker.', action: 'Masuk', endpoint: 'sign-in/email', fields: ['email', 'password'] },
   request: { title: 'Lupa kata sandi', icon: KeyRound, description: 'Masukkan email untuk meminta tautan reset kata sandi.', action: 'Kirim tautan reset', endpoint: 'request-password-reset', fields: ['email'] },
   reset: { title: 'Atur ulang kata sandi', icon: LockKeyhole, description: 'Pilih kata sandi baru untuk akunmu.', action: 'Simpan kata sandi', endpoint: 'reset-password', fields: ['newPassword'] },
@@ -52,7 +52,7 @@ export function AccountForm({ mode, token }: { mode: keyof typeof forms; token?:
         return;
       }
       if (mode === 'register') { sileo.success({ title: 'Pendaftaran berhasil' }); router.push('/verifikasi-email?status=sent'); }
-      if (mode === 'login') window.location.replace(result.twoFactorRedirect ? '/masuk/mfa' : '/dashboard');
+      if (mode === 'login') window.location.replace(result.twoFactorRedirect ? '/masuk/mfa' : '/beranda');
       if (mode === 'request') sileo.info({ title: 'Jika email terdaftar, tautan reset akan dikirim.' });
       if (mode === 'reset') { sileo.success({ title: 'Kata sandi diperbarui' }); router.push('/masuk?status=reset'); }
     } catch {

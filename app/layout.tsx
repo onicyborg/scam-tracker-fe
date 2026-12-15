@@ -14,7 +14,7 @@ const mono = localFont({ variable: '--plex-mono', src: '../node_modules/@fontsou
 
 export const metadata: Metadata = {
   title: 'ScamTracker',
-  description: 'Panduan transaksi digital dan pengecekan rekening, dompet digital, dan QRIS.',
+  description: 'Cek rekening, e-wallet, QRIS, dan nomor HP sebelum transfer. Laporan korban dan intelligence penipuan dari komunitas.',
   robots: { index: false, follow: false },
 };
 

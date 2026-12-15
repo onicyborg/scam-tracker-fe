@@ -1,149 +1,194 @@
-import Image from 'next/image';
 import Link from 'next/link';
-import { Suspense } from 'react';
-import { ArrowDown, ArrowRight, ChevronDown, CircleHelp, FileText, ScanLine, ShieldCheck, UserRound } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Bell, FileDown, GitBranch, Map, MessagesSquare, Network, ScanSearch, ShieldCheck, Sparkles, Users, VenetianMask } from 'lucide-react';
 import { BrandLink } from '@/components/brand-link';
-import { CheckForm } from '@/components/checker/check-form';
+import { Checker } from '@/components/app/checker';
+import { BeforeAfter } from '@/components/marketing/before-after';
+import { LiveStats } from '@/components/marketing/count-up';
 import { ExplodedReport } from '@/components/marketing/exploded-report';
-import { LandingDisclosure } from '@/components/marketing/landing-disclosure';
-import { LandingScroll } from '@/components/marketing/landing-scroll';
-import { Roadmap } from '@/components/marketing/roadmap';
-import { hasActiveSession } from '@/lib/account-session';
-import paymentPhoto from '@/public/cek-sebelum-bayar.webp';
-import 'lenis/dist/lenis.css';
+import { IntelDemo } from '@/components/marketing/intel-demo';
+import { MorphText } from '@/components/marketing/morph-text';
+import { PersonaMorph } from '@/components/marketing/persona-morph';
+import { Reveal, SpotlightGroup } from '@/components/marketing/reveal';
+import { getMe } from '@/lib/session';
+import '@/app/(app)/app.css';
 import './landing.css';
 
-const practices = [
-  { icon: ScanLine, title: 'Periksa tujuan transaksi', text: 'Pastikan nama penerima dan tujuan pembayaran cocok sebelum kamu mengirim uang.' },
-  { icon: FileText, title: 'Simpan bukti jika ada masalah', text: 'Simpan bukti transfer dan percakapan yang relevan. Catat waktu kejadian agar kronologinya mudah ditelusuri.' },
-  { icon: ShieldCheck, title: 'Lindungi data pribadi', text: 'Samarkan informasi sensitif yang tidak relevan sebelum membagikan bukti. Simpan PIN dan OTP untuk dirimu sendiri.' },
+const providers = ['BCA', 'BRI', 'BNI', 'Mandiri', 'BSI', 'CIMB Niaga', 'Permata', 'Danamon', 'BTN', 'SeaBank', 'Jago', 'GoPay', 'OVO', 'DANA', 'ShopeePay', 'LinkAja', 'QRIS', 'WhatsApp'];
+const features = [
+  { icon: ScanSearch, title: 'Cek tujuan tanpa login', text: 'Rekening, e-wallet, QRIS, dan nomor HP dicocokkan dengan laporan dan seluruh informasi di canvas.', wide: true },
+  { icon: Network, title: 'Intelligence scammer', text: 'Satu laporan jadi peta petunjuk. Komunitas menyambungkan rekening penampung, akun lain, dan lokasi pelaku.', wide: true, flagship: true },
+  { icon: MessagesSquare, title: 'Diskusi per laporan', text: 'Korban lain berbagi pengalaman serupa. Pesan bisa langsung dijadikan informasi di canvas.' },
+  { icon: VenetianMask, title: 'Persona anti-doxing', text: 'Kamu tampil dengan alias dan avatar samaran. Data diri disimpan terenkripsi.' },
+  { icon: FileDown, title: 'Ekspor PDF', text: 'Rangkuman laporan, canvas, dan sidik jari bukti untuk dibawa ke pihak berwajib.' },
+  { icon: Map, title: 'Peta otomatis', text: 'Titik peta muncul dari informasi lokasi di setiap laporan. Tidak perlu input manual.' },
+  { icon: Bell, title: 'Notifikasi', text: 'Tahu saat ada balasan, usulan informasi, atau keputusan moderator.' },
+  { icon: ShieldCheck, title: 'Akuntabel', text: 'Pelapor terverifikasi email, WhatsApp, dan data diri. Sanggahan terbuka bagi pihak yang disebut.' },
+];
+const faqs = [
+  ['Apakah hasil “belum ada laporan” berarti aman?', 'Tidak. Artinya belum ada laporan publik yang cocok. Pelaku sering berganti nomor, jadi tetap pastikan identitas penerima sebelum transfer.'],
+  ['Kenapa laporan langsung tayang tanpa ditinjau dulu?', 'Kecepatan penting agar orang lain tidak jadi korban berikutnya. Sebagai gantinya pelapor wajib terverifikasi penuh, menyetujui syarat dan privasi, dan setiap konten bisa dilaporkan atau disanggah lalu ditinjau moderator.'],
+  ['Apa itu “informasi” di canvas?', 'Satu kepingan petunjuk tentang pelaku, misalnya nomor rekening, nomor WhatsApp, akun media sosial, atau lokasi. Setiap informasi terhubung ke informasi lain sehingga terbentuk peta jaringan pelaku.'],
+  ['Siapa yang bisa menambah informasi?', 'Pengguna terverifikasi penuh. Informasi dari pelapor langsung disetujui, sedangkan dari orang lain tampil sebagai “Usulan” sampai disetujui pelapor atau moderator.'],
+  ['Apakah identitasku aman?', 'Publik hanya melihat persona samaranmu. Identitas asli hanya bisa dibuka Super Admin untuk proses hukum dan setiap aksesnya tercatat.'],
 ];
 
-const questions = [
-  { question: 'Apa arti belum ada laporan?', answer: 'Artinya belum ada laporan yang dipublikasikan untuk tujuan yang dicek. Tetap cocokkan nama penerima dan pastikan detail pembayaran lewat kontak yang kamu percaya.' },
-  { question: 'Apa yang perlu saya lakukan jika sudah terlanjur transfer?', answer: 'Segera hubungi bank atau penyedia pembayaran melalui kanal resminya. Simpan bukti transfer, percakapan, dan waktu kejadian untuk membantu penanganan.' },
-  { question: 'Apakah saya perlu membuat akun untuk mengecek?', answer: 'Pengecekan rekening, dompet digital, dan QRIS dapat digunakan tanpa akun. Jangan masukkan PIN, OTP, atau kata sandi.' },
-  { question: 'Informasi apa yang akan terlihat oleh publik?', answer: 'Hasil pengecekan dirancang untuk menampilkan ringkasan yang sudah ditinjau dan detail transaksi yang disamarkan. Draft, kontak pelapor, dan bukti asli hanya dapat diakses sesuai izin.' },
-];
-
-const reportSteps = [
-  { title: 'Bukti', description: 'Lampirkan bukti yang relevan, seperti bukti transfer atau bagian percakapan yang terkait kejadian.' },
-  { title: 'Kronologi', description: 'Jelaskan apa yang terjadi, kapan, dan bagaimana kamu mengetahui kejadian tersebut.' },
-  { title: 'Tinjauan moderator', description: 'Moderator menilai kelengkapan bukti dan bisa meminta penjelasan atau tambahan sebelum mengambil keputusan.' },
-  { title: 'Status publikasi', description: 'Ringkasan yang disetujui dapat muncul di hasil pengecekan setelah informasi sensitif disamarkan.' },
-];
-
-async function LandingAccountNav() {
-  const signedIn = await hasActiveSession();
-
+export default async function Landing() {
+  const me = await getMe();
+  const signedIn = !!me;
   return (
-    <nav className="landing-account" aria-label="Akun">
-      {signedIn ? (
-        <Link href="/dashboard" className="landing-button nav-cta">
-          <UserRound size={16} aria-hidden="true" /> Akun saya
-        </Link>
-      ) : (
-        <>
-          <Link href="/masuk">Masuk</Link>
-          <Link href="/daftar" className="landing-button nav-cta">Daftar</Link>
-        </>
-      )}
-    </nav>
-  );
-}
-
-export default async function Home({ searchParams }: { searchParams: Promise<{ jenis?: string }> }) {
-  const { jenis } = await searchParams;
-  const initialType = jenis === 'qris' || jenis === 'wallet' ? jenis : 'bank';
-  return (
-    <div className="landing-page">
-      <LandingScroll />
-      <a className="skip-content" href="#konten">Lewati ke konten</a>
-      <header className="landing-header landing-dark">
-        <div className="landing-container landing-navbar">
+    <div className="st-landing">
+      <header className="st-nav">
+        <div className="st-wrap st-nav-inner">
           <BrandLink />
-          <nav className="landing-menu" aria-label="Navigasi utama">
-            <a href="#fitur">Fitur</a>
-            <a href="#alur-laporan">Alur laporan</a>
-            <a href="#panduan">Panduan</a>
-            <a href="#bantuan">Bantuan</a>
+          <nav aria-label="Bagian halaman" className="st-nav-links">
+            <a href="#fitur">Fitur</a><a href="#intelligence">Intelligence</a><a href="#cara-kerja">Cara kerja</a><a href="#privasi">Privasi</a><a href="#faq">FAQ</a>
           </nav>
-          <Suspense fallback={<span className="landing-account" aria-hidden="true" />}>
-            <LandingAccountNav />
-          </Suspense>
+          <div className="st-nav-cta">
+            {signedIn ? <Link className="st-btn st-btn-primary" href="/beranda">Buka aplikasi <ArrowRight className="size-4" /></Link> : <>
+              <Link className="st-btn st-btn-ghost" href="/masuk">Masuk</Link>
+              <Link className="st-btn st-btn-primary" href="/daftar">Daftar</Link>
+            </>}
+          </div>
         </div>
       </header>
-      <main id="konten" tabIndex={-1}>
-        <div className="landing-dark">
-          <section className="landing-container landing-hero" aria-labelledby="hero-title">
-            <div className="hero-copy">
-              <h1 id="hero-title">Cek sebelum <span>kirim uang.</span></h1>
-              <p>Kenali tujuan pembayaran sebelum transfer. ScamTracker membantu kamu memahami riwayat laporan terkait rekening, dompet digital, dan QRIS.</p>
-              <div className="hero-actions">
-                <a className="landing-button" href="#pratinjau">Cek sekarang <ArrowRight size={18} aria-hidden="true" /></a>
-                <a className="hero-guide" href="#panduan">Panduan transaksi <ArrowDown size={16} aria-hidden="true" /></a>
+
+      <main>
+        <section className="st-hero" id="cek">
+          <div className="st-hero-bg" aria-hidden="true"><i className="st-blob b1" /><i className="st-blob b2" /><i className="st-blob b3" /><i className="st-grid" /></div>
+          <div className="st-wrap st-hero-inner">
+            <div className="st-hero-copy">
+              <p className="st-eyebrow"><Sparkles className="size-4" /> Platform intelijen penipuan dari komunitas</p>
+              <h1>Cek <MorphText className="st-morph-wrap" words={['rekening', 'e-wallet', 'QRIS', 'nomor HP']} /><br />sebelum kamu transfer.</h1>
+              <p className="st-lead">ScamTracker mencocokkan tujuan pembayaran dengan laporan korban dan jaringan informasi pelaku yang disusun bersama. Gratis, cepat, dan tanpa login.</p>
+              <ul className="st-hero-points">
+                <li><BadgeCheck className="size-4" /> Pelapor terverifikasi</li>
+                <li><GitBranch className="size-4" /> Cocok hingga informasi turunan</li>
+                <li><VenetianMask className="size-4" /> Identitas pelapor terlindungi</li>
+              </ul>
+              <div className="st-floating" aria-hidden="true">
+                <span style={{ ['--x' as string]: '6%', ['--y' as string]: '8%', ['--d' as string]: '0s' }}>BCA •••• 4417 · 3 laporan</span>
+                <span style={{ ['--x' as string]: '54%', ['--y' as string]: '-6%', ['--d' as string]: '-2s' }}>QRIS NMID ••• 2210</span>
+                <span style={{ ['--x' as string]: '30%', ['--y' as string]: '26%', ['--d' as string]: '-4s' }}>+62 812 •••• 019 · usulan</span>
               </div>
             </div>
-            <CheckForm key={initialType} initialType={initialType} />
-          </section>
-          <div className="landing-container hero-foot">
-            <CircleHelp size={17} aria-hidden="true" />
-            <p>Gunakan riwayat laporan sebagai salah satu pertimbangan sebelum membayar.</p>
+            <div className="st-hero-card">
+              <div className="st-hero-card-head"><span className="st-live-dot" /> Cek tujuan transaksi</div>
+              <Checker compact />
+            </div>
           </div>
+          <div className="st-wrap"><LiveStats /></div>
+        </section>
+
+        <div className="st-marquee" aria-label="Penyedia yang bisa dicek">
+          <div className="st-marquee-track">{[...providers, ...providers].map((name, i) => <span key={i} aria-hidden={i >= providers.length}>{name}</span>)}</div>
         </div>
-        <Roadmap />
-        <section id="alur-laporan" className="landing-dark report-section" aria-labelledby="report-title">
-          <div className="landing-container report-layout">
-            <div className="report-content">
-              <h2 id="report-title">Dari bukti ke laporan publik</h2>
-              <p>Ini alur yang direncanakan untuk laporan ScamTracker, dari catatan awal hingga keputusan publikasi.</p>
-              <ol className="report-steps">
-                {reportSteps.map(({ title, description }) => (
-                  <li key={title}>
-                    <div><h3>{title}</h3><p>{description}</p></div>
-                  </li>
-                ))}
-              </ol>
-            </div>
+
+        <section className="st-section" id="fitur">
+          <div className="st-wrap">
+            <Reveal className="st-heading"><p className="st-kicker">Fitur</p><h2>Semua yang kamu butuhkan untuk tidak jadi korban berikutnya.</h2>
+              <p>Dari pengecekan sebelum bayar sampai dokumen untuk aparat, dalam satu alur yang sederhana.</p></Reveal>
+            <SpotlightGroup className="st-bento">
+              {features.map((f, i) => <Reveal key={f.title} as="article" delay={i * 60} className={'st-feature' + (f.wide ? ' is-wide' : '') + (f.flagship ? ' is-flagship' : '')}>
+                <div data-spotlight className="st-feature-inner">
+                  <span className="st-feature-icon"><f.icon className="size-5" /></span>
+                  {f.flagship && <span className="st-badge">Unggulan</span>}
+                  <h3>{f.title}</h3><p>{f.text}</p>
+                </div>
+              </Reveal>)}
+            </SpotlightGroup>
+          </div>
+        </section>
+
+        <svg className="st-wave" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40 C 240 90, 480 -10, 720 40 S 1200 90, 1440 40 V80 H0 Z" /></svg>
+
+        <section className="st-section st-section-alt" id="intelligence">
+          <div className="st-wrap st-split">
+            <Reveal className="st-heading st-left">
+              <p className="st-kicker">Fitur unggulan · Intelligence scammer</p>
+              <h2>Satu laporan, satu peta jaringan pelaku.</h2>
+              <p>Setiap laporan punya <strong>canvas</strong>. Isinya kepingan <strong>informasi</strong> yang saling terhubung: rekening penerima, e-wallet tempat dana dipindah, nomor WhatsApp, akun media sosial, sampai lokasi.</p>
+              <ul className="st-checklist">
+                <li><b>Informasi</b> satu petunjuk tentang pelaku, misalnya satu nomor rekening.</li>
+                <li><b>Hubungan</b> setiap informasi wajib tersambung ke informasi lain, lengkap dengan keterangannya.</li>
+                <li><b>Usulan</b> tambahan dari pengguna lain bergaris putus-putus sampai disetujui pelapor.</li>
+              </ul>
+              <p className="st-note">Semua nomor di canvas ikut dicocokkan oleh fitur Cek tujuan. Satu laporan bisa melindungi banyak orang.</p>
+            </Reveal>
+            <Reveal delay={120}><IntelDemo /></Reveal>
+          </div>
+        </section>
+
+        <section className="st-section" id="cara-kerja">
+          <div className="st-wrap">
+            <Reveal className="st-heading"><p className="st-kicker">Anatomi laporan</p><h2>Apa saja isi satu laporan?</h2>
+              <p>Gulir untuk membongkar lapisannya. Setiap lapis menjaga laporan tetap akurat dan bisa dipertanggungjawabkan.</p></Reveal>
             <ExplodedReport />
+            <ol className="st-steps">
+              {[['Cek', 'Masukkan rekening, e-wallet, QRIS, atau nomor HP. Lihat laporan yang cocok beserta diskusinya.'],
+                ['Laporkan', 'Pernah tertipu? Ceritakan kronologi, tujuan pembayaran, dan bukti. Laporan langsung tayang.'],
+                ['Hubungkan', 'Komunitas menambah informasi di canvas dan berdiskusi. Ekspor PDF saat siap melapor ke aparat.']].map(([title, text], i) =>
+                <Reveal as="li" key={title} delay={i * 90}><span>{String(i + 1).padStart(2, '0')}</span><h3>{title}</h3><p>{text}</p></Reveal>)}
+            </ol>
           </div>
         </section>
-        <section className="landing-container landing-guide" id="panduan" aria-labelledby="guide-title">
-          <div className="guide-image">
-            <Image src={paymentPhoto} alt="Ilustrasi suasana pembayaran dengan ponsel di kedai" sizes="(max-width: 760px) 94vw, 48vw" />
-          </div>
-          <div className="guide-content">
-            <h2 id="guide-title">Ambil jeda sebelum bayar.</h2>
-            <ul>
-              {practices.map(({ icon: Icon, title, text }) => (
-                <li key={title}><Icon size={22} aria-hidden="true" /><div><h3>{title}</h3><p>{text}</p></div></li>
-              ))}
-            </ul>
+
+        <section className="st-section st-section-alt">
+          <div className="st-wrap st-split">
+            <Reveal className="st-heading st-left"><p className="st-kicker">Kenapa harus cek?</p><h2>Lima detik sebelum transfer bisa menyelamatkan tabunganmu.</h2>
+              <p>Geser pembatas untuk membandingkan. Data di samping hanyalah contoh.</p></Reveal>
+            <Reveal delay={120}>
+              <BeforeAfter label="Bandingkan transfer tanpa dan dengan pengecekan" before={
+                <div className="st-ba-panel is-before"><span className="st-ba-label">Tanpa pengecekan</span>
+                  <p className="st-ba-amount">Rp 3.500.000</p><p>Transfer ke BCA •••• 4417</p><p className="st-ba-status">Terkirim. Penjual tidak bisa dihubungi.</p></div>
+              } after={
+                <div className="st-ba-panel is-after"><span className="st-ba-label">Dengan ScamTracker</span>
+                  <p className="st-ba-amount">3 laporan cocok</p><p>BCA •••• 4417 · terhubung ke 2 e-wallet</p><p className="st-ba-status">Transfer dibatalkan. Uang tetap aman di tanganmu.</p></div>
+              } />
+              <p className="st-sample">Contoh data</p>
+            </Reveal>
           </div>
         </section>
-        <section className="landing-help" id="bantuan" aria-labelledby="help-title">
-          <div className="landing-container help-layout">
-            <h2 id="help-title">Pertanyaan umum</h2>
-            <div className="faq-list">
-              {questions.map(({ question, answer }) => (
-                <LandingDisclosure key={question}>
-                  <summary>{question}<ChevronDown size={19} aria-hidden="true" /></summary>
-                  <p>{answer}</p>
-                </LandingDisclosure>
-              ))}
+
+        <section className="st-section" id="privasi">
+          <div className="st-wrap st-split st-split-rev">
+            <Reveal delay={100}><PersonaMorph /></Reveal>
+            <Reveal className="st-heading st-left"><p className="st-kicker">Privasi</p><h2>Berani melapor tanpa takut di-doxing.</h2>
+              <p>Kamu berinteraksi dengan persona samaran yang bisa diubah kapan saja. Email, WhatsApp, dan data diri tersimpan terenkripsi di brankas terpisah.</p>
+              <ul className="st-checklist">
+                <li><b>Terverifikasi</b> email, WhatsApp, nama, tanggal lahir, dan gender wajib untuk melapor.</li>
+                <li><b>Tersembunyi</b> publik hanya melihat alias dan avatar.</li>
+                <li><b>Bertanggung jawab</b> identitas hanya dibuka untuk proses hukum seperti pencemaran nama baik, dan aksesnya tercatat.</li>
+              </ul>
+            </Reveal>
+          </div>
+        </section>
+
+        <section className="st-section st-section-alt" id="faq">
+          <div className="st-wrap st-faq">
+            <Reveal className="st-heading"><p className="st-kicker">FAQ</p><h2>Pertanyaan yang sering muncul</h2></Reveal>
+            <div>{faqs.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
+          </div>
+        </section>
+
+        <section className="st-cta">
+          <div className="st-hero-bg" aria-hidden="true"><i className="st-blob b1" /><i className="st-blob b2" /></div>
+          <Reveal className="st-wrap st-cta-inner">
+            <Users className="size-10 text-primary" aria-hidden="true" />
+            <h2>Satu laporanmu bisa mencegah korban berikutnya.</h2>
+            <p>Gabung dengan komunitas yang saling menjaga. Gratis selamanya untuk pengecekan.</p>
+            <div className="st-cta-actions">
+              <Link className="st-btn st-btn-primary st-btn-lg" href={signedIn ? '/lapor' : '/daftar'}>{signedIn ? 'Buat laporan' : 'Buat akun gratis'} <ArrowRight className="size-4" /></Link>
+              <Link className="st-btn st-btn-ghost st-btn-lg" href="/laporan">Jelajahi laporan</Link>
             </div>
-          </div>
+          </Reveal>
         </section>
       </main>
-      <footer className="landing-footer">
-        <div className="landing-container footer-layout">
-          <BrandLink />
-          <nav aria-label="Tautan bagian bawah">
-            <a href="#fitur">Rencana fitur</a>
-            <a href="#panduan">Panduan transaksi</a>
-            <Link href="/kasus">Jelajahi kasus</Link>
-            <Link href="/peta">Peta kejadian</Link>
-            <Link href="/akun/keamanan">Keamanan akun</Link>
+
+      <footer className="st-footer">
+        <div className="st-wrap st-footer-inner">
+          <div><BrandLink /><p>ScamTracker adalah platform komunitas, bukan bank, aparat, atau pengadilan. Isi laporan berasal dari pengguna.</p></div>
+          <nav aria-label="Tautan kaki">
+            <Link href="/cek">Cek tujuan</Link><Link href="/laporan">Laporan</Link><Link href="/peta">Peta</Link><Link href="/syarat">Syarat</Link><Link href="/privasi">Privasi</Link>
           </nav>
         </div>
       </footer>

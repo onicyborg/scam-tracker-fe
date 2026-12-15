@@ -1,0 +1,43 @@
+@media (prefers-reduced-motion: no-preference) {
+  .st-drawer { animation: st-drawer-in 180ms ease-out; }
+  @keyframes st-drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
+  .st-dialog { animation: st-dialog-in 160ms ease-out; }
+  @keyframes st-dialog-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 6px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
+  .st-fade-in { animation: st-fade 180ms ease-out both; }
+  @keyframes st-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+}
+.st-field { display: grid; gap: .4rem; }
+.st-field > label, .st-label { font-size: .875rem; font-weight: 600; }
+.st-hint { font-size: .8rem; color: var(--muted-foreground); line-height: 1.45; }
+.st-error { font-size: .8rem; color: var(--destructive); }
+.st-input, .st-select, .st-textarea {
+  width: 100%; min-height: 44px; padding: .55rem .75rem; border: 1px solid var(--input); border-radius: 8px;
+  background: color-mix(in oklch, var(--card), black 12%); color: var(--foreground); font-size: .95rem;
+}
+.st-textarea { min-height: 110px; line-height: 1.55; resize: vertical; }
+.st-input:focus-visible, .st-select:focus-visible, .st-textarea:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; border-color: transparent; }
+.st-input[aria-invalid=true], .st-select[aria-invalid=true], .st-textarea[aria-invalid=true] { border-color: var(--destructive); }
+.st-card { border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+.st-chip { display: inline-flex; align-items: center; gap: .35rem; min-height: 26px; padding: 0 .55rem; border-radius: 999px; font-size: .75rem; font-weight: 600; border: 1px solid var(--border); background: var(--muted); }
+.st-chip[data-tone=warning] { color: var(--warning); border-color: color-mix(in oklch, var(--warning), transparent 60%); background: var(--warning-surface); }
+.st-chip[data-tone=primary] { color: var(--primary); border-color: color-mix(in oklch, var(--primary), transparent 60%); background: var(--accent); }
+.st-chip[data-tone=danger] { color: var(--destructive); border-color: color-mix(in oklch, var(--destructive), transparent 60%); background: var(--danger-surface); }
+.st-tabs { display: flex; gap: .25rem; padding: .25rem; border: 1px solid var(--border); border-radius: 10px; background: var(--muted); overflow-x: auto; }
+.st-tabs > button, .st-tabs > a { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 40px; padding: 0 .9rem; border-radius: 7px; font-size: .875rem; font-weight: 600; color: var(--muted-foreground); white-space: nowrap; }
+.st-tabs > [aria-selected=true], .st-tabs > [aria-current=page] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 0 rgb(255 255 255 / .04), 0 2px 10px rgb(0 0 0 / .3); }
+.st-tabs > :focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.st-prose p { margin-block: .7rem; line-height: 1.7; color: color-mix(in oklch, var(--foreground), transparent 12%); }
+.st-prose h2 { margin-top: 1.8rem; font-size: 1.15rem; font-weight: 650; }
+.st-prose ul { margin: .6rem 0 .6rem 1.2rem; list-style: disc; line-height: 1.7; }
+.st-canvas .react-flow { --xy-background-color: var(--canvas); --xy-edge-stroke: #3b6476; --xy-edge-label-background-color: var(--card); --xy-edge-label-color: var(--muted-foreground); }
+.st-canvas .react-flow__edge-text { font-size: 10.5px; }
+.st-canvas .react-flow__edge.is-proposed .react-flow__edge-path { stroke: var(--warning); stroke-dasharray: 6 5; }
+.st-canvas .react-flow__controls { --xy-controls-button-background-color: var(--card); --xy-controls-button-color: var(--foreground); --xy-controls-button-border-color: var(--border); --xy-controls-button-background-color-hover: var(--muted); }
+.st-info-node { width: 248px; min-height: 92px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid color-mix(in oklch, var(--kind), transparent 45%);
+  background: linear-gradient(180deg, color-mix(in oklch, var(--kind), var(--card) 90%), var(--card)); color: var(--foreground); cursor: pointer;
+  box-shadow: 0 8px 24px rgb(0 0 0 / .35); }
+.st-info-node.is-root { border-color: var(--primary); background: linear-gradient(135deg, var(--accent), var(--card)); box-shadow: 0 0 0 4px color-mix(in oklch, var(--primary), transparent 85%), 0 10px 30px rgb(0 0 0 / .4); }
+.st-info-node.is-proposed { border-style: dashed; border-color: var(--warning); }
+.st-info-node.is-rejected { opacity: .55; border-style: dotted; }
+.st-info-node.is-selected { outline: 2px solid var(--primary); outline-offset: 3px; }
+.st-info-node .react-flow__handle { width: 7px; height: 7px; border: 0; background: var(--kind); }

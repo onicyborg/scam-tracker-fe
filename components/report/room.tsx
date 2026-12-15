@@ -1,0 +1,264 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { io } from 'socket.io-client';
+import { CalendarDays, FileDown, FileText, Flag, Image as ImageIcon, MapPin, MessagesSquare, Network, ShieldCheck, Undo2, Wallet } from 'lucide-react';
+import { sileo } from 'sileo';
+import { Avatar, PersonaName } from '@/components/app/avatar';
+import { EmptyState } from '@/components/app/report-card';
+import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
+import { api, errorMessage } from '@/lib/api';
+import { fileSize, formatDate, rupiah } from '@/lib/format';
+import type { IntelItem, Message, ReportDetail } from '@/lib/types';
+import { cn } from '@/lib/utils';
+import { AddInfoDialog } from './add-info';
+import { IntelCanvas } from './canvas';
+import { Discussion, useMessages } from './discussion';
+import { kindLabel, kindMeta } from './kinds';
+
+type Tab = 'ringkasan' | 'canvas' | 'diskusi';
+type FlagTarget = { type: 'REPORT' | 'MESSAGE' | 'INTEL'; id: string; label: string };
+
+export function ReportRoom({ code, viewerId }: { code: string; viewerId?: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const tab = (['canvas', 'diskusi'].includes(params.get('tab') ?? '') ? params.get('tab') : 'ringkasan') as Tab;
+  const [report, setReport] = useState<ReportDetail>();
+  const [error, setError] = useState<unknown>();
+  const messages = useMessages(code);
+  const [adding, setAdding] = useState<{ parentId?: string; source?: { messageId: string; text: string; attachmentId?: string | null } }>();
+  const [flag, setFlag] = useState<FlagTarget>();
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [gate, setGate] = useState(false);
+
+  const load = useCallback(async () => {
+    try { setReport(await api<ReportDetail>('/reports/' + code)); setError(undefined); } catch (cause) { setError(cause); }
+  }, [code]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount; state is set after the request resolves.
+  useEffect(() => { void load(); }, [load]);
+
+  const { fresh } = messages;
+  useEffect(() => {
+    const socket = io({ path: '/socket.io', transports: ['websocket', 'polling'], reconnectionDelayMax: 8000 });
+    socket.on('connect', () => socket.emit('join', code));
+    socket.on('changed', ({ scope }: { scope: string }) => {
+      if (scope === 'messages') void fresh();
+      else { void load(); if (scope === 'report') void fresh(); }
+    });
+    return () => { socket.emit('leave', code); socket.disconnect(); };
+  }, [code, fresh, load]);
+
+  const setTab = (next: Tab) => router.replace(pathname + (next === 'ringkasan' ? '' : '?tab=' + next), { scroll: false });
+  const signInHref = '/masuk';
+
+  if (error) return <EmptyState icon={FileText} title="Laporan tidak tersedia" action={<Button asChild variant="outline"><Link href="/laporan">Kembali ke daftar</Link></Button>}>{errorMessage(error)}</EmptyState>;
+  if (!report) return <div className="space-y-4"><div className="h-32 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" /><div className="h-96 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" /></div>;
+
+  function propose(parentId?: string, source?: Message) {
+    if (!report?.viewer.canPropose) { setGate(true); return; }
+    setAdding({ parentId, source: source && { messageId: source.id, text: source.body, attachmentId: source.attachment?.id } });
+  }
+  const proposals = report.intel.filter(item => item.status === 'PROPOSED' && !item.hidden).length;
+  const tabs: { id: Tab; label: string; icon: typeof Network; count?: number }[] = [
+    { id: 'ringkasan', label: 'Ringkasan', icon: FileText },
+    { id: 'canvas', label: 'Canvas Intelligence', icon: Network, count: report.intel.length - 1 },
+    { id: 'diskusi', label: 'Diskusi', icon: MessagesSquare, count: messages.messages?.length ?? report.counts.messages },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <header className="st-card relative overflow-hidden p-5 sm:p-6">
+        <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-primary/10 blur-3xl" aria-hidden="true" />
+        <div className="relative flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span className="rounded-md bg-accent px-2 py-1 font-mono font-semibold text-primary">{report.code}</span>
+          <span>{report.categoryLabel}</span><span>·</span><span>Tayang {formatDate(report.createdAt)}</span>
+          {report.status !== 'PUBLISHED' && <span className="st-chip" data-tone="danger">{report.status === 'HIDDEN' ? 'Disembunyikan moderator' : 'Ditarik pelapor'}</span>}
+        </div>
+        <h1 className="relative mt-2 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{report.title}</h1>
+        <div className="relative mt-4 flex flex-wrap items-center justify-between gap-3">
+          <span className="flex items-center gap-2.5 text-sm"><Avatar persona={report.author} size={32} />
+            <span>Dilaporkan oleh <PersonaName persona={report.author} /><span className="block text-xs text-muted-foreground">Identitas pelapor terverifikasi, tidak ditampilkan</span></span></span>
+          <div className="flex flex-wrap gap-2">
+            <ExportButton report={report} onGate={() => setGate(true)} />
+            {report.viewer.signedIn && !report.viewer.isAuthor && <Button variant="outline" onClick={() => setFlag({ type: 'REPORT', id: report.id, label: report.title })}><Flag className="size-4" /> Laporkan / sanggah</Button>}
+            {report.viewer.isAuthor && report.status === 'PUBLISHED' && <Button variant="ghost" onClick={() => setWithdrawing(true)}><Undo2 className="size-4" /> Tarik laporan</Button>}
+          </div>
+        </div>
+        {report.hiddenReason && <p className="relative mt-3 rounded-lg bg-danger-surface p-3 text-sm">Alasan moderator: {report.hiddenReason}</p>}
+      </header>
+
+      <div className="st-tabs" role="tablist" aria-label="Bagian laporan">
+        {tabs.map(({ id, label, icon: Icon, count }) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+          <Icon className="size-4" />{label}{count !== undefined && <span className="rounded-full bg-background/60 px-1.5 text-xs tabular-nums">{count}</span>}
+          {id === 'canvas' && proposals > 0 && <span className="size-2 rounded-full bg-warning" aria-label={proposals + ' usulan'} />}
+        </button>)}
+      </div>
+
+      {tab === 'ringkasan' && <Summary report={report} onOpen={setTab} />}
+      {tab === 'canvas' && <IntelCanvas report={report} viewerId={viewerId} onChanged={() => void load()} onAdd={parentId => propose(parentId)}
+        onFlag={(item: IntelItem) => setFlag({ type: 'INTEL', id: item.id, label: kindLabel(item.kind) + ': ' + item.label })} />}
+      {tab === 'diskusi' && <Discussion report={report} messages={messages} signInHref={signInHref} onPropose={message => propose(undefined, message)}
+        onFlag={message => setFlag({ type: 'MESSAGE', id: message.id, label: message.body.slice(0, 80) || 'Lampiran' })} />}
+
+      {adding && <AddInfoDialog open onOpenChange={open => { if (!open) setAdding(undefined); }} code={report.code} items={report.intel}
+        parentId={adding.parentId} source={adding.source} onAdded={() => { void load(); if (tab !== 'canvas') setTab('canvas'); }} />}
+      <FlagDialog target={flag} onClose={() => setFlag(undefined)} />
+      <WithdrawDialog open={withdrawing} code={report.code} onClose={() => setWithdrawing(false)} onDone={() => router.push('/laporan-saya')} />
+      <Dialog open={gate} onOpenChange={setGate} title="Butuh verifikasi penuh" description="Agar setiap informasi bisa dipertanggungjawabkan.">
+        <div className="space-y-4 text-sm">
+          <p className="text-muted-foreground">Menambah informasi ke canvas dan mengunduh dokumen PDF hanya untuk akun dengan email, WhatsApp, dan data diri yang terverifikasi. Data dirimu tetap privat; publik hanya melihat persona.</p>
+          <Button asChild className="w-full"><Link href={report.viewer.signedIn ? '/akun' : '/masuk'}><ShieldCheck className="size-4" /> {report.viewer.signedIn ? 'Lengkapi verifikasi' : 'Masuk atau daftar'}</Link></Button>
+        </div>
+      </Dialog>
+    </div>
+  );
+}
+
+function Summary({ report, onOpen }: { report: ReportDetail; onOpen(tab: Tab): void }) {
+  const targets = report.intel.filter(item => item.relation === 'Tujuan pembayaran atau kontak pelaku');
+  const facts = [
+    report.incidentDate && { icon: CalendarDays, label: 'Tanggal kejadian', value: formatDate(report.incidentDate) },
+    report.lossAmount !== null && { icon: Wallet, label: 'Perkiraan kerugian', value: rupiah(report.lossAmount) },
+    report.district && { icon: MapPin, label: 'Lokasi', value: report.district.name },
+  ].filter(Boolean) as { icon: typeof MapPin; label: string; value: string }[];
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="space-y-5">
+        {facts.length > 0 && <dl className="grid gap-3 sm:grid-cols-3">{facts.map(({ icon: Icon, label, value }) => <div key={label} className="st-card p-4">
+          <dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><Icon className="size-3.5" />{label}</dt><dd className="mt-1 font-semibold">{value}</dd></div>)}</dl>}
+        <section className="st-card p-5">
+          <h2 className="font-semibold">Kronologi</h2>
+          <p className="mt-3 whitespace-pre-wrap leading-relaxed text-[0.95rem]">{report.story}</p>
+        </section>
+        <section className="st-card p-5">
+          <h2 className="font-semibold">Bukti ({report.evidence.length})</h2>
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+            {report.evidence.map(file => <li key={file.id} className="overflow-hidden rounded-lg border bg-background/40">
+              {file.mime.startsWith('image/') ? <a href={'/api/v1/files/' + file.id} target="_blank" rel="noreferrer">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={'/api/v1/files/' + file.id} alt={file.name} className="h-40 w-full object-cover" loading="lazy" /></a>
+                : <a href={'/api/v1/files/' + file.id + '?download=1'} className="grid h-40 place-items-center text-muted-foreground hover:text-foreground"><FileText className="size-10" /></a>}
+              <p className="flex items-center gap-1.5 truncate px-3 py-2 text-xs text-muted-foreground"><ImageIcon className="size-3.5 shrink-0" />{file.name} · {fileSize(file.size)}</p>
+            </li>)}
+          </ul>
+        </section>
+      </div>
+      <aside className="space-y-5">
+        <section className="st-card p-5">
+          <h2 className="font-semibold">Tujuan pembayaran & kontak pelaku</h2>
+          <ul className="mt-3 space-y-2">{targets.map(item => {
+            const meta = kindMeta[item.kind];
+            return <li key={item.id} className="flex items-center gap-3 rounded-lg border bg-background/40 p-3">
+              <meta.icon className="size-5 shrink-0" style={{ color: meta.color }} />
+              <span className="min-w-0"><span className="block text-xs text-muted-foreground">{kindLabel(item.kind)}{item.providerLabel ? ' · ' + item.providerLabel : ''}</span>
+                <span className="block truncate font-mono font-semibold">{item.label}</span></span>
+            </li>;
+          })}</ul>
+          {!report.viewer.signedIn && <p className="mt-3 text-xs text-muted-foreground">Sebagian nomor disamarkan. Masuk untuk melihat nomor lengkap.</p>}
+        </section>
+        <section className="st-card overflow-hidden">
+          <button type="button" onClick={() => onOpen('canvas')} className="block w-full p-5 text-left hover:bg-muted/40">
+            <h2 className="flex items-center gap-2 font-semibold"><Network className="size-4 text-primary" /> Canvas Intelligence</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{report.intel.length - 1} informasi terhubung{report.counts.proposals ? ', ' + report.counts.proposals + ' usulan menunggu' : ''}. Lihat peta petunjuk tentang pelaku.</p>
+          </button>
+          <button type="button" onClick={() => onOpen('diskusi')} className="block w-full border-t p-5 text-left hover:bg-muted/40">
+            <h2 className="flex items-center gap-2 font-semibold"><MessagesSquare className="size-4 text-primary" /> Diskusi</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{report.counts.messages} pesan. Bagikan pengalaman serupa atau petunjuk baru.</p>
+          </button>
+        </section>
+        <p className="px-1 text-xs leading-relaxed text-muted-foreground">Laporan ini berasal dari pengguna dan belum diverifikasi aparat. Pelapor menyetujui syarat dan kebijakan privasi versi {report.agreementVersion}. Pihak yang merasa dirugikan dapat mengajukan sanggahan.</p>
+      </aside>
+    </div>
+  );
+}
+
+function ExportButton({ report, onGate }: { report: ReportDetail; onGate(): void }) {
+  const [state, setState] = useState<'idle' | 'working'>('idle');
+  async function run() {
+    if (!report.viewer.canExport) { onGate(); return; }
+    setState('working');
+    try {
+      const job = await api<{ id: string; status: string }>(`/reports/${report.code}/exports`, { method: 'POST' });
+      let status = job.status;
+      for (let i = 0; i < 40 && status === 'PENDING'; i++) {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        status = (await api<{ status: string }>('/exports/' + job.id)).status;
+      }
+      if (status !== 'READY') throw new Error('Dokumen belum siap. Kami akan memberi notifikasi saat selesai.');
+      const link = document.createElement('a');
+      link.href = '/api/v1/exports/' + job.id + '/file';
+      link.click();
+      sileo.success({ title: 'Dokumen PDF diunduh', description: 'Bawa dokumen ini beserta bukti asli saat melapor ke pihak berwajib.' });
+    } catch (cause) {
+      sileo.info({ title: 'Ekspor belum selesai', description: cause instanceof Error && !('status' in cause) ? cause.message : errorMessage(cause) });
+    } finally { setState('idle'); }
+  }
+  return <Button variant="outline" disabled={state === 'working'} onClick={() => void run()}><FileDown className="size-4" /> {state === 'working' ? 'Menyusun PDF…' : 'Ekspor PDF'}</Button>;
+}
+
+function FlagDialog({ target, onClose }: { target?: FlagTarget; onClose(): void }) {
+  const [kind, setKind] = useState<'ABUSE' | 'DISPUTE'>('ABUSE');
+  const [reason, setReason] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const [lastTarget, setLastTarget] = useState(target);
+  if (lastTarget !== target) { setLastTarget(target); setKind('ABUSE'); setReason(''); setError(''); }
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!target) return;
+    setPending(true); setError('');
+    try {
+      await api('/flags', { body: { kind, targetType: target.type, targetId: target.id, reason } });
+      sileo.success({ title: 'Terima kasih, laporanmu diterima', description: 'Moderator akan meninjau dan memberi kabar lewat notifikasi.' });
+      onClose();
+    } catch (cause) { setError(errorMessage(cause)); } finally { setPending(false); }
+  }
+  return (
+    <Dialog open={!!target} onOpenChange={open => { if (!open) onClose(); }} title="Laporkan ke moderator" description={target ? '“' + target.label.slice(0, 90) + '”' : undefined}>
+      <form onSubmit={submit} className="space-y-4">
+        <fieldset className="grid gap-2">
+          <legend className="st-label mb-1">Jenis laporan</legend>
+          {([['ABUSE', 'Konten bermasalah', 'Data pribadi orang lain, ujaran kebencian, spam, atau informasi menyesatkan.'],
+            ['DISPUTE', 'Sanggahan', 'Saya pihak yang disebut dan informasi ini keliru. Sertakan penjelasan yang bisa diperiksa.']] as const).map(([value, title, hint]) =>
+            <label key={value} className={cn('flex cursor-pointer gap-3 rounded-lg border p-3', kind === value && 'border-primary bg-accent/40')}>
+              <input type="radio" name="flag-kind" checked={kind === value} onChange={() => setKind(value)} className="mt-1" />
+              <span><span className="block font-medium">{title}</span><span className="text-sm text-muted-foreground">{hint}</span></span>
+            </label>)}
+        </fieldset>
+        <div className="st-field">
+          <label htmlFor="flag-reason">Jelaskan alasannya</label>
+          <textarea id="flag-reason" className="st-textarea" required minLength={10} maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} />
+        </div>
+        {error && <p role="alert" className="st-error">{error}</p>}
+        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>Batal</Button><Button type="submit" disabled={pending}>Kirim ke moderator</Button></div>
+      </form>
+    </Dialog>
+  );
+}
+
+function WithdrawDialog({ open, code, onClose, onDone }: { open: boolean; code: string; onClose(): void; onDone(): void }) {
+  const [reason, setReason] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setPending(true); setError('');
+    try { await api(`/reports/${code}/withdraw`, { body: { reason } }); sileo.success({ title: 'Laporan ditarik dari publik' }); onDone(); }
+    catch (cause) { setError(errorMessage(cause)); } finally { setPending(false); }
+  }
+  return (
+    <Dialog open={open} onOpenChange={value => { if (!value) onClose(); }} title="Tarik laporan?" description="Laporan, canvas, dan diskusinya tidak lagi tampil untuk publik. Tindakan ini tidak bisa dibatalkan sendiri.">
+      <form onSubmit={submit} className="space-y-4">
+        <div className="st-field"><label htmlFor="withdraw-reason">Alasan</label>
+          <textarea id="withdraw-reason" className="st-textarea" required minLength={10} maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} placeholder="Contoh: masalah sudah selesai dengan baik." /></div>
+        {error && <p role="alert" className="st-error">{error}</p>}
+        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>Batal</Button><Button type="submit" variant="destructive" disabled={pending}>Tarik laporan</Button></div>
+      </form>
+    </Dialog>
+  );
+}
+
