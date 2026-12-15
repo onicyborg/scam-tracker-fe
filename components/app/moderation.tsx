@@ -14,6 +14,7 @@ import { PasswordInput } from '@/components/ui/password-input';
 import { api, errorMessage, useApi } from '@/lib/api';
 import { formatTime, relative } from '@/lib/format';
 import type { Persona, PrivateProfile } from '@/lib/types';
+import { SlideIndicator } from '@/components/motion/slide-indicator';
 
 type FlagRow = { id: string; kind: 'ABUSE' | 'DISPUTE'; targetType: string; targetId: string; reason: string; status: string; resolution: string | null; createdAt: string;
   reporter: Persona; target: { code: string; preview: string; hidden: boolean; author: Persona } | null };
@@ -28,6 +29,7 @@ export function Moderation({ superAdmin, selfId }: { superAdmin: boolean; selfId
   if (superAdmin) tabs.push(['staf', 'Kelola staf', UserCog]);
   return <div className="space-y-5">
     <div className="st-tabs" role="tablist">
+      <SlideIndicator />
       {tabs.map(([id, label, Icon]) =>
         <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}><Icon className="size-4" />{label}</button>)}
     </div>

@@ -28,9 +28,12 @@
 .st-chip[data-tone=warning] { color: var(--warning); border-color: color-mix(in oklch, var(--warning), transparent 60%); background: var(--warning-surface); }
 .st-chip[data-tone=primary] { color: var(--primary); border-color: color-mix(in oklch, var(--primary), transparent 60%); background: var(--accent); }
 .st-chip[data-tone=danger] { color: var(--destructive); border-color: color-mix(in oklch, var(--destructive), transparent 60%); background: var(--danger-surface); }
-.st-tabs { display: flex; gap: .25rem; padding: .25rem; border: 1px solid var(--border); border-radius: 10px; background: var(--muted); overflow-x: auto; }
-.st-tabs > button, .st-tabs > a { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 40px; padding: 0 .9rem; border-radius: 7px; font-size: .875rem; font-weight: 600; color: var(--muted-foreground); white-space: nowrap; }
+.st-tabs { position: relative; display: flex; gap: .25rem; padding: .25rem; border: 1px solid var(--border); border-radius: 10px; background: var(--muted); overflow-x: auto; }
+.st-tabs > button, .st-tabs > a { position: relative; flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 40px; padding: 0 .9rem; border-radius: 7px; font-size: .875rem; font-weight: 600; color: var(--muted-foreground); white-space: nowrap; }
 .st-tabs > [aria-selected=true], .st-tabs > [aria-current=page] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 0 rgb(255 255 255 / .04), 0 2px 10px rgb(0 0 0 / .3); }
+.st-tabs[data-slide] > [aria-selected=true] { background: transparent; box-shadow: none; }
+.st-tabs > button, .st-tabs > a { transition: color 150ms; }
+.st-tabs > .st-slide { border-radius: 7px; background: var(--card); box-shadow: 0 1px 0 rgb(255 255 255 / .04), 0 2px 10px rgb(0 0 0 / .3); }
 .st-tabs > :focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .st-prose p { margin-block: .7rem; line-height: 1.7; color: color-mix(in oklch, var(--foreground), transparent 12%); }
 .st-prose h2 { margin-top: 1.8rem; font-size: 1.15rem; font-weight: 650; }

@@ -14,6 +14,7 @@ import type { Me, PrivateProfile, SignedIn } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { MfaForm } from './mfa-form';
 import { SessionList } from './session-list';
+import { SlideIndicator } from '@/components/motion/slide-indicator';
 
 type Tab = 'verifikasi' | 'persona' | 'keamanan';
 
@@ -30,7 +31,7 @@ export function AccountPage({ me }: { me: Me }) {
   ];
   return (
     <div className="space-y-5">
-      <div className="st-tabs" role="tablist">{tabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={tab === id}
+      <div className="st-tabs" role="tablist"><SlideIndicator />{tabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={tab === id}
         onClick={() => router.replace('/akun?tab=' + id, { scroll: false })}><Icon className="size-4" />{label}</button>)}</div>
       {tab === 'verifikasi' && <Verification me={me} onChange={() => router.refresh()} />}
       {tab === 'persona' && <PersonaEditor me={me} onChange={() => router.refresh()} />}

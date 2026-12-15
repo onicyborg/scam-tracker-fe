@@ -12,6 +12,7 @@ import { formatTime } from '@/lib/format';
 import type { IntelItem, ReportDetail } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { kindLabel, kindMeta, statusText } from './kinds';
+import { SlideIndicator } from '@/components/motion/slide-indicator';
 
 const W = 248, H = 92, GAP_X = 92, GAP_Y = 26;
 
@@ -91,6 +92,7 @@ export function IntelCanvas({ report, viewerId, onAdd, onChanged, onFlag }: {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <div className="st-tabs !inline-flex" role="tablist" aria-label="Tampilan">
+            <SlideIndicator />
             <button type="button" role="tab" aria-selected={view === 'canvas'} onClick={() => setView('canvas')}><Network className="size-4" /> Canvas</button>
             <button type="button" role="tab" aria-selected={view === 'list'} onClick={() => setView('list')}><ListTree className="size-4" /> Daftar</button>
           </div>

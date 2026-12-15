@@ -9,6 +9,7 @@ import { Avatar } from '@/components/app/avatar';
 import { Button } from '@/components/ui/button';
 import type { Me } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { SlideIndicator } from '@/components/motion/slide-indicator';
 
 type Item = { href: string; label: string; icon: typeof House; hint: string; when?: 'member' | 'staff' };
 const items: Item[] = [
@@ -39,12 +40,13 @@ export function AppShell({ me, children }: { me: Me | null; children: ReactNode 
           <Link href="/lapor"><FilePlus2 className="size-4" /> Buat laporan</Link>
         </Button>
       </div>
-      <nav aria-label="Navigasi utama" className="flex-1 overflow-y-auto px-2">
+      <nav aria-label="Navigasi utama" className="relative flex-1 overflow-y-auto px-2">
+        <SlideIndicator selector='[aria-current="page"]' className="rounded-lg bg-accent" />
         <ul className="space-y-0.5">
           {visible.map(({ href, label, icon: Icon, hint }) => (
             <li key={href}>
               <Link href={href} aria-current={active(href) ? 'page' : undefined}
-                className={cn('group flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors motion-reduce:transition-none',
+                className={cn('group relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors motion-reduce:transition-none',
                   active(href) ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
                 <Icon className={cn('size-[18px] shrink-0', active(href) && 'text-primary')} aria-hidden="true" />
                 <span className="min-w-0 flex-1">

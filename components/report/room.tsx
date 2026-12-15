@@ -18,6 +18,7 @@ import { AddInfoDialog } from './add-info';
 import { IntelCanvas } from './canvas';
 import { Discussion, useMessages } from './discussion';
 import { kindLabel, kindMeta } from './kinds';
+import { SlideIndicator } from '@/components/motion/slide-indicator';
 
 type Tab = 'ringkasan' | 'canvas' | 'diskusi';
 type FlagTarget = { type: 'REPORT' | 'MESSAGE' | 'INTEL'; id: string; label: string };
@@ -92,6 +93,7 @@ export function ReportRoom({ code, viewerId }: { code: string; viewerId?: string
       </header>
 
       <div className="st-tabs" role="tablist" aria-label="Bagian laporan">
+        <SlideIndicator />
         {tabs.map(({ id, label, icon: Icon, count }) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
           <Icon className="size-4" />{label}{count !== undefined && <span className="rounded-full bg-background/60 px-1.5 text-xs tabular-nums">{count}</span>}
           {id === 'canvas' && proposals > 0 && <span className="size-2 rounded-full bg-warning" aria-label={proposals + ' usulan'} />}

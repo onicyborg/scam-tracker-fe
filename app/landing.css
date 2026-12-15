@@ -12,7 +12,9 @@
 /* nav */
 .st-nav { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(14px) saturate(1.4); background: color-mix(in oklab, var(--background) 72%, transparent); border-bottom: 1px solid color-mix(in oklab, var(--border) 60%, transparent); }
 .st-nav-inner { display: flex; align-items: center; gap: 1.5rem; height: 4rem; }
-.st-nav-links { display: none; gap: 1.5rem; margin-inline: auto; font-size: .9rem; color: var(--muted-foreground); }
+.st-nav-links { position: relative; display: none; gap: 1.5rem; margin-inline: auto; font-size: .9rem; color: var(--muted-foreground); }
+.st-nav-links a { position: relative; z-index: 1; transition: color 150ms; }
+.st-nav-links a[aria-current] { color: var(--foreground); }
 .st-nav-links a:hover { color: var(--foreground); }
 .st-nav-cta { display: flex; gap: .5rem; margin-left: auto; }
 @media (min-width: 900px) { .st-nav-links { display: flex; } .st-nav-cta { margin-left: 0; } }

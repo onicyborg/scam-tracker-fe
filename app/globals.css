@@ -195,3 +195,30 @@ html, body { overflow-x: clip; }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Motion for navigation: functional only, under ~200ms, all off for reduced motion (effect-ui section 6). */
+.st-landing section[id] { scroll-margin-top: 5rem; }
+.st-landing section[id]:focus { outline: none; }
+
+.st-progress { position: fixed; inset: 0 0 auto; z-index: 100; height: 2px; pointer-events: none; transform: scaleX(0); transform-origin: left; opacity: 0;
+  background: linear-gradient(90deg, var(--primary), color-mix(in oklab, var(--primary) 50%, white)); box-shadow: 0 0 8px var(--primary); }
+.st-progress[data-state=loading] { opacity: 1; transform: scaleX(.85); transition: transform 8s cubic-bezier(.08, .8, .2, 1); }
+.st-progress[data-state=done] { opacity: 0; transform: scaleX(1); transition: transform 180ms ease-out, opacity 220ms ease 160ms; }
+
+.st-page-enter { animation: st-page-in 200ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes st-page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.st-skeleton > * , .st-skeleton > * > * { animation: st-skeleton 1.4s ease-in-out infinite; }
+@keyframes st-skeleton { 50% { opacity: .55; } }
+
+.st-slide { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; will-change: transform;
+  transition: transform 200ms cubic-bezier(.2, .8, .2, 1), width 200ms cubic-bezier(.2, .8, .2, 1), height 200ms cubic-bezier(.2, .8, .2, 1), opacity 150ms; }
+/* Once the glide highlight is measured it draws the active background; the item itself goes transparent. */
+[data-slide] > [aria-selected=true], nav[data-slide] a[aria-current=page] { background: transparent; box-shadow: none; }
+.st-slide[data-mode=underline] { border-radius: 2px; background: var(--primary); box-shadow: 0 0 10px color-mix(in oklab, var(--primary) 60%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .st-page-enter, .st-skeleton > *, .st-skeleton > * > * { animation: none; }
+  .st-slide { transition: none; }
+  .st-progress[data-state=loading] { transition: none; }
+}

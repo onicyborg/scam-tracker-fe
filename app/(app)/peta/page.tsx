@@ -8,6 +8,7 @@ import { Page, PageHeader } from '@/components/app/shell';
 import { errorMessage, useApi } from '@/lib/api';
 import { number } from '@/lib/format';
 import type { ReportSummary } from '@/lib/types';
+import { SlideIndicator } from '@/components/motion/slide-indicator';
 
 type MapData = { period: string; total: number; unknownCount: number; districts: Region[] };
 
@@ -23,6 +24,7 @@ export default function MapPage() {
         description="Titik peta muncul otomatis dari informasi Lokasi di canvas laporan. Pilih wilayah untuk melihat laporannya." />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="st-tabs !inline-flex" role="tablist" aria-label="Periode">
+          <SlideIndicator />
           {([['90d', '90 hari terakhir'], ['all', 'Semua waktu']] as const).map(([value, label]) =>
             <button key={value} type="button" role="tab" aria-selected={period === value} onClick={() => { setPeriod(value); setSelected(undefined); }}>{label}</button>)}
         </div>
