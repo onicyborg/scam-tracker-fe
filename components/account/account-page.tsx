@@ -192,8 +192,13 @@ function Security({ me }: { me: SignedIn }) {
   const [error, setError] = useState('');
   async function changeEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setPending(true); setError('');
-    const data = Object.fromEntries(new FormData(event.currentTarget));
-    try { await api('/me/email/change', { body: data }); sileo.success({ title: 'Tautan konfirmasi dikirim ke email baru' }); event.currentTarget.reset(); }
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    try {
+      await api('/me/email/change', { body: { email: data.get('newEmail'), password: data.get('password') } });
+      sileo.success({ title: 'Tautan konfirmasi dikirim ke email baru' });
+      form.reset();
+    }
     catch (cause) { setError(errorMessage(cause)); } finally { setPending(false); }
   }
   async function signOut() {
@@ -206,7 +211,8 @@ function Security({ me }: { me: SignedIn }) {
         <h2><Mail size={20} aria-hidden="true" /> Ganti email</h2>
         <p className="security-panel-intro">Email saat ini: {me.email}. Konfirmasi dari alamat email baru.</p>
         <form className="space-y-3" onSubmit={changeEmail}>
-          <div className="st-field"><label htmlFor="new-email">Email baru</label><input id="new-email" name="email" type="email" className="st-input" required maxLength={254} /></div>
+          <div className="st-field"><label htmlFor="new-email">Email baru</label><input id="new-email" name="newEmail" type="email" className="st-input" required maxLength={254}
+            autoComplete="off" data-1p-ignore data-lpignore="true" data-bwignore spellCheck={false} /></div>
           <div className="st-field"><label htmlFor="current-password">Kata sandi saat ini</label><PasswordInput id="current-password" name="password" className="st-input" autoComplete="current-password" required maxLength={128} /></div>
           {error && <p role="alert" className="st-error">{error}</p>}
           <Button type="submit" disabled={pending}><KeyRound className="size-4" /> Kirim tautan konfirmasi</Button>
