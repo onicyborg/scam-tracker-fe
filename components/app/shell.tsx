@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
-import { Bell, Compass, Files, House, Map, Menu, Search, ShieldAlert, UserRound, X, LogIn } from 'lucide-react';
+import { BadgeCheck, Bell, ChevronsUpDown, Compass, ExternalLink, Files, LogOut, Shield, VenetianMask, House, Map, Menu, Search, ShieldAlert, X, LogIn } from 'lucide-react';
+import { DropdownMenu } from 'radix-ui';
 import { BrandLink } from '@/components/brand-link';
 import { Avatar } from '@/components/app/avatar';
 import { Button } from '@/components/ui/button';
@@ -22,7 +23,6 @@ const groups: { label: string; items: Item[] }[] = [
   { label: 'Milikku', items: [
     { href: '/laporan-saya', label: 'Laporan saya', icon: Files, hint: 'Laporan yang kamu buat', when: 'member' },
     { href: '/notifikasi', label: 'Notifikasi', icon: Bell, hint: 'Balasan, usulan, keputusan', when: 'member' },
-    { href: '/akun', label: 'Akun & verifikasi', icon: UserRound, hint: 'Data diri, persona, keamanan', when: 'member' },
   ] },
   { label: 'Staf', items: [
     { href: '/moderasi', label: 'Moderasi', icon: ShieldAlert, hint: 'Laporan konten, pengguna, staf', when: 'staff' },
@@ -69,15 +69,7 @@ export function AppShell({ me, children }: { me: Me | null; children: ReactNode 
       </nav>
       <div className="border-t p-3">
         {signedIn ? (
-          <Link href="/akun?tab=persona" className="flex items-center gap-3 rounded-lg p-2 hover:bg-muted">
-            <Avatar persona={signedIn.persona} size={36} />
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold">@{signedIn.persona.alias}</span>
-              <span className={cn('block text-xs', signedIn.level === 'VERIFIED' ? 'text-primary' : 'text-warning')}>
-                {signedIn.level === 'VERIFIED' ? 'Terverifikasi penuh' : 'Verifikasi belum lengkap'}
-              </span>
-            </span>
-          </Link>
+          <ProfileMenu me={signedIn} current={pathname === '/akun'} onNavigate={() => setOpen(false)} />
         ) : me?.recoveryRequired ? (
           <Link href="/akun?tab=keamanan" className="text-sm text-warning underline">Pulihkan MFA akunmu</Link>
         ) : (
@@ -144,4 +136,66 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: st
 
 export function Page({ children, wide }: { children: ReactNode; wide?: boolean }) {
   return <div className={cn('mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 lg:py-8', wide ? 'max-w-[1500px]' : 'max-w-6xl')}>{children}</div>;
+}
+
+const accountLinks = [
+  { tab: 'verifikasi', label: 'Verifikasi & data diri', icon: BadgeCheck },
+  { tab: 'persona', label: 'Persona publik', icon: VenetianMask },
+  { tab: 'keamanan', label: 'Keamanan', icon: Shield },
+] as const;
+
+/** Account entry at the foot of the sidebar: opens upward with the account sections and sign-out. */
+function ProfileMenu({ me, current, onNavigate }: { me: Extract<Me, { persona: unknown }>; current: boolean; onNavigate(): void }) {
+  const verified = me.level === 'VERIFIED';
+  const item = 'flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-sm outline-none data-[highlighted]:bg-muted data-[highlighted]:text-foreground';
+  async function signOut() {
+    await fetch('/api/auth/sign-out', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => undefined);
+    window.location.replace('/');
+  }
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger className={cn('group flex w-full items-center gap-3 rounded-lg p-2 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary data-[state=open]:bg-muted',
+        current && 'bg-accent')} aria-label={'Menu akun @' + me.persona.alias}>
+        <Avatar persona={me.persona} size={36} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold">@{me.persona.alias}</span>
+          <span className={cn('block text-xs', verified ? 'text-primary' : 'text-warning')}>{verified ? 'Terverifikasi penuh' : 'Verifikasi belum lengkap'}</span>
+        </span>
+        <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content side="top" align="start" sideOffset={8} collisionPadding={12}
+          className="st-menu z-[70] w-[var(--radix-dropdown-menu-trigger-width)] min-w-60 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-[0_18px_48px_-12px_rgb(0_0_0/.6)]">
+          <DropdownMenu.Label className="flex items-center gap-3 px-2.5 py-2">
+            <Avatar persona={me.persona} size={32} />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold">@{me.persona.alias}</span>
+              <span className="block truncate text-xs text-muted-foreground">{me.email}</span>
+            </span>
+          </DropdownMenu.Label>
+          <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <DropdownMenu.Group>
+            <DropdownMenu.Label className="px-2.5 pb-1 pt-1.5 text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">Akun</DropdownMenu.Label>
+            {accountLinks.map(({ tab, label, icon: Icon }) => (
+              <DropdownMenu.Item key={tab} asChild onSelect={onNavigate}>
+                <Link href={'/akun?tab=' + tab} className={item}>
+                  <Icon className="size-4 text-muted-foreground" aria-hidden="true" />{label}
+                  {tab === 'verifikasi' && !verified && <span className="ml-auto size-2 rounded-full bg-warning" aria-label="Belum lengkap" />}
+                </Link>
+              </DropdownMenu.Item>
+            ))}
+            <DropdownMenu.Item asChild onSelect={onNavigate}>
+              <Link href={'/profil/' + me.persona.publicId} className={item}>
+                <ExternalLink className="size-4 text-muted-foreground" aria-hidden="true" />Lihat profil publik
+              </Link>
+            </DropdownMenu.Item>
+          </DropdownMenu.Group>
+          <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <DropdownMenu.Item className={cn(item, 'text-destructive data-[highlighted]:bg-destructive/10 data-[highlighted]:text-destructive')} onSelect={() => void signOut()}>
+            <LogOut className="size-4" aria-hidden="true" />Keluar
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
 }

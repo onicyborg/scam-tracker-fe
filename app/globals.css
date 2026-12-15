@@ -211,6 +211,10 @@ html, body { overflow-x: clip; }
 .st-skeleton > * , .st-skeleton > * > * { animation: st-skeleton 1.4s ease-in-out infinite; }
 @keyframes st-skeleton { 50% { opacity: .55; } }
 
+.st-menu[data-state=open] { animation: st-menu-in 150ms cubic-bezier(.2, .8, .2, 1); }
+@keyframes st-menu-in { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .st-menu[data-state=open] { animation: none; } }
+
 .st-slide { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; will-change: transform;
   transition: transform 200ms cubic-bezier(.2, .8, .2, 1), width 200ms cubic-bezier(.2, .8, .2, 1), height 200ms cubic-bezier(.2, .8, .2, 1), opacity 150ms; }
 /* Once the glide highlight is measured it draws the active background; the item itself goes transparent. */
