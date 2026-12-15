@@ -42,12 +42,13 @@
 .st-canvas .react-flow__controls { --xy-controls-button-background-color: var(--card); --xy-controls-button-color: var(--foreground); --xy-controls-button-border-color: var(--border); --xy-controls-button-background-color-hover: var(--muted); }
 
 /* Edges: relation label on the run into the child; the active path (hovered or selected box) shows its direction. */
-.st-flow-edge .react-flow__edge-path { transition: stroke 150ms, opacity 150ms, stroke-width 150ms; }
+.st-flow-edge .react-flow__edge-path { transition: stroke 120ms, opacity 120ms; }
 .st-flow-edge.is-proposed .react-flow__edge-path { stroke: var(--warning); stroke-dasharray: 6 5; }
 .st-flow-edge.is-dimmed .react-flow__edge-path { opacity: .3; }
-.st-flow-edge.is-active .react-flow__edge-path { stroke: var(--primary); stroke-width: 2.4; stroke-dasharray: 8 6; animation: st-flow-dash .7s linear infinite;
-  filter: drop-shadow(0 0 4px color-mix(in oklch, var(--primary), transparent 50%)); }
-.st-flow-dot { fill: var(--primary); filter: drop-shadow(0 0 5px var(--primary)); }
+.st-flow-edge.is-active .react-flow__edge-path { stroke: var(--primary); stroke-width: 2.2; stroke-dasharray: 8 6; animation: st-flow-dash .7s linear infinite; }
+/* A wide translucent stroke under the active path: a glow without SVG filters, which are costly to repaint. */
+.st-flow-glow { fill: none; stroke: var(--primary); stroke-width: 7; stroke-opacity: .16; stroke-linecap: round; pointer-events: none; }
+.st-flow-dot { fill: var(--primary); }
 @keyframes st-flow-dash { to { stroke-dashoffset: -14; } }
 .st-flow-label { position: absolute; padding: 2px 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--muted-foreground);
   font-size: 11px; line-height: 1.35; text-align: center; white-space: normal; pointer-events: none; transition: color 150ms, border-color 150ms, opacity 150ms;
@@ -58,17 +59,19 @@
 
 .st-info-node { position: relative; width: 248px; min-height: 92px; padding: 10px 12px 10px 16px; border-radius: 12px; border: 1px solid color-mix(in oklch, var(--kind), transparent 55%);
   background: linear-gradient(160deg, color-mix(in oklch, var(--kind), var(--card) 88%), var(--card) 70%); color: var(--foreground); cursor: grab;
-  box-shadow: 0 8px 24px rgb(0 0 0 / .35); transition: border-color 150ms, box-shadow 150ms, transform 150ms; }
+  box-shadow: 0 6px 16px rgb(0 0 0 / .3); transition: border-color 120ms; }
 .st-info-node::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--kind); }
-.st-info-node:hover { border-color: var(--kind); box-shadow: 0 10px 28px rgb(0 0 0 / .45), 0 0 0 3px color-mix(in oklch, var(--kind), transparent 82%); }
-.react-flow__node.dragging .st-info-node { cursor: grabbing; transform: scale(1.02); box-shadow: 0 18px 40px rgb(0 0 0 / .55); }
+.st-info-node:hover { border-color: var(--kind); }
+.react-flow__node.dragging .st-info-node { cursor: grabbing; border-color: var(--kind); }
+/* While a box moves, freeze every decorative transition and animation so frames only redraw geometry. */
+.st-canvas.is-dragging :is(.st-info-node, .react-flow__edge-path, .st-flow-label) { transition: none; animation: none; }
 .st-info-node.is-root { border-color: var(--primary); background: linear-gradient(135deg, var(--accent), var(--card)); box-shadow: 0 0 0 4px color-mix(in oklch, var(--primary), transparent 85%), 0 10px 30px rgb(0 0 0 / .4); }
 .st-info-node.is-root::before { background: var(--primary); }
 .st-info-node.is-proposed { border-style: dashed; border-color: var(--warning); }
 .st-info-node.is-rejected { opacity: .55; border-style: dotted; }
 .st-info-node.is-selected { outline: 2px solid var(--primary); outline-offset: 3px; }
 .st-info-node .react-flow__handle { width: 8px; height: 8px; border: 2px solid var(--card); background: var(--kind); }
-@media (prefers-reduced-motion: reduce) { .st-info-node, .st-flow-edge .react-flow__edge-path, .st-flow-label { transition: none; } .react-flow__node.dragging .st-info-node { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .st-info-node, .st-flow-edge .react-flow__edge-path, .st-flow-label { transition: none; } }
 
 /* A field that was checked and now passes: soft teal border instead of the error state. */
 .st-field[data-valid] :is(.st-input, .st-select, .st-textarea) { border-color: color-mix(in oklch, var(--primary), transparent 45%); }
