@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, CheckCheck, CircleCheck, CircleX, FileDown, MessageSquareReply, MessagesSquare, ShieldAlert, Sparkles } from 'lucide-react';
+import { Bell, CheckCheck, CircleCheck, CircleX, FileDown, MessageSquareReply, MessagesSquare, ShieldAlert, ShieldCheck, Sparkles } from 'lucide-react';
 import { EmptyState } from '@/components/app/report-card';
 import { Page, PageHeader } from '@/components/app/shell';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 
 const icons: Record<string, typeof Bell> = {
   INTEL_PROPOSED: Sparkles, INTEL_APPROVED: CircleCheck, INTEL_REJECTED: CircleX, MESSAGE_REPLY: MessageSquareReply,
-  MESSAGE_NEW: MessagesSquare, EXPORT_READY: FileDown, CONTENT_HIDDEN: ShieldAlert, FLAG_DECIDED: ShieldAlert, SUSPENDED: ShieldAlert,
+  MESSAGE_NEW: MessagesSquare, EXPORT_READY: FileDown, CONTENT_HIDDEN: ShieldAlert, FLAG_DECIDED: ShieldAlert, SUSPENDED: ShieldAlert, STAFF_ROLE: ShieldCheck,
 };
 
 export default function NotificationsPage() {

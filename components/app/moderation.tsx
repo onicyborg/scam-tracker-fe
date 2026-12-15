@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
-import { Ban, Eye, EyeOff, Flag, Gavel, KeyRound, ListChecks, Search, ShieldAlert, Users } from 'lucide-react';
+import { Ban, Crown, Eye, EyeOff, Flag, Gavel, KeyRound, ListChecks, Search, ShieldAlert, ShieldCheck, ShieldOff, UserCog, UserPlus, Users } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { sileo } from 'sileo';
 import { Avatar } from '@/components/app/avatar';
 import { Button } from '@/components/ui/button';
@@ -18,16 +19,20 @@ type Summary = { openFlags: number; disputes: number; reportsToday: number; hidd
   audit: { id: string; action: string; targetType: string; targetId: string; reason: string | null; createdAt: string; actor: Persona }[] };
 const targetLabel: Record<string, string> = { REPORT: 'Laporan', MESSAGE: 'Pesan diskusi', INTEL: 'Informasi canvas' };
 
-export function Moderation({ superAdmin }: { superAdmin: boolean }) {
-  const [tab, setTab] = useState<'antrean' | 'ringkasan' | 'pengguna'>('antrean');
+type Tab = 'antrean' | 'ringkasan' | 'pengguna' | 'staf';
+export function Moderation({ superAdmin, selfId }: { superAdmin: boolean; selfId: string }) {
+  const [tab, setTab] = useState<Tab>('antrean');
+  const tabs: [Tab, string, typeof Flag][] = [['antrean', 'Antrean laporan konten', Flag], ['ringkasan', 'Ringkasan & audit', ListChecks], ['pengguna', 'Pengguna', Users]];
+  if (superAdmin) tabs.push(['staf', 'Kelola staf', UserCog]);
   return <div className="space-y-5">
     <div className="st-tabs" role="tablist">
-      {([['antrean', 'Antrean laporan konten', Flag], ['ringkasan', 'Ringkasan & audit', ListChecks], ['pengguna', 'Pengguna', Users]] as const).map(([id, label, Icon]) =>
+      {tabs.map(([id, label, Icon]) =>
         <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}><Icon className="size-4" />{label}</button>)}
     </div>
     {tab === 'antrean' && <Queue />}
     {tab === 'ringkasan' && <Overview />}
     {tab === 'pengguna' && <UserTools superAdmin={superAdmin} />}
+    {tab === 'staf' && superAdmin && <StaffTools selfId={selfId} />}
   </div>;
 }
 
@@ -92,7 +97,8 @@ function Overview() {
   </div>;
 }
 
-type UserRow = Persona & { createdAt: string; suspended: string | null };
+type StaffRole = 'MODERATOR' | 'SUPER_ADMIN';
+type UserRow = Persona & { createdAt: string; suspended: string | null; role: StaffRole | null };
 function UserTools({ superAdmin }: { superAdmin: boolean }) {
   const [query, setQuery] = useState('');
   const [users, setUsers] = useState<UserRow[]>();
@@ -108,6 +114,7 @@ function UserTools({ superAdmin }: { superAdmin: boolean }) {
       <Button type="submit" className="h-11"><Search className="size-4" /> Cari</Button></form>
     <ul className="st-card divide-y">{users?.map(user => <li key={user.publicId} className="flex flex-wrap items-center gap-3 p-4">
       <Avatar persona={user} size={36} /><span className="min-w-0 flex-1"><Link className="font-medium hover:underline" href={'/profil/' + user.publicId}>@{user.alias}</Link>
+        {user.role && <RoleChip role={user.role} className="ml-2" />}
         <span className="block text-xs text-muted-foreground">Bergabung {relative(user.createdAt)}{user.suspended ? ' · Dibatasi: ' + user.suspended : ''}</span></span>
       <Button size="sm" variant="outline" onClick={() => setSuspend(user)}><Ban className="size-4" /> {user.suspended ? 'Ubah pembatasan' : 'Batasi'}</Button>
       {superAdmin && <Button size="sm" variant="outline" onClick={() => setIdentity(user)}><KeyRound className="size-4" /> Buka identitas</Button>}
@@ -163,5 +170,131 @@ function IdentityDialog({ user, onClose }: { user?: UserRow; onClose(): void }) 
       {error && <p role="alert" className="st-error">{error}</p>}
       <Button type="submit" variant="destructive" className="w-full"><KeyRound className="size-4" /> Buka identitas</Button>
     </form>}
+  </Dialog>;
+}
+
+const roleInfo: Record<StaffRole | 'NONE', { label: string; description: string; Icon: typeof Crown }> = {
+  MODERATOR: { label: 'Moderator', description: 'Menangani antrean laporan konten, sanggahan, menyembunyikan konten, dan membatasi akun.', Icon: ShieldCheck },
+  SUPER_ADMIN: { label: 'Super Admin', description: 'Semua hak Moderator, ditambah membuka identitas dan mengelola peran staf.', Icon: Crown },
+  NONE: { label: 'Tanpa peran staf', description: 'Kembali menjadi pengguna biasa. Menu Moderasi langsung hilang dari akunnya.', Icon: ShieldOff },
+};
+
+function RoleChip({ role, className }: { role: StaffRole; className?: string }) {
+  const { label, Icon } = roleInfo[role];
+  return <span className={cn('st-chip align-middle', className)} data-tone={role === 'SUPER_ADMIN' ? 'warning' : 'primary'}><Icon className="size-3" aria-hidden="true" />{label}</span>;
+}
+
+type StaffRow = Persona & { role: StaffRole; mfa: boolean };
+type RoleTarget = Persona & { role: StaffRole | null };
+
+function StaffTools({ selfId }: { selfId: string }) {
+  const { data, error, reload } = useApi<{ items: StaffRow[] }>('/admin/staff');
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<UserRow[]>();
+  const [target, setTarget] = useState<RoleTarget>();
+  async function search(event?: FormEvent) {
+    event?.preventDefault();
+    try { setResults((await api<{ items: UserRow[] }>('/admin/users?alias=' + encodeURIComponent(query))).items); } catch (cause) { sileo.error({ title: errorMessage(cause) }); }
+  }
+  const counts = { SUPER_ADMIN: data?.items.filter(i => i.role === 'SUPER_ADMIN').length ?? 0, MODERATOR: data?.items.filter(i => i.role === 'MODERATOR').length ?? 0 };
+  return <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+    <section className="st-card overflow-hidden" aria-labelledby="staff-heading">
+      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
+        <h2 id="staff-heading" className="font-semibold">Staf aktif</h2>
+        {data && <span className="ml-auto text-xs text-muted-foreground">{counts.SUPER_ADMIN} Super Admin · {counts.MODERATOR} Moderator</span>}
+      </div>
+      {error ? <p role="alert" className="p-4 text-sm text-destructive">{errorMessage(error)}</p> : null}
+      {!data && !error && <div className="m-4 h-24 animate-pulse rounded-lg bg-muted motion-reduce:animate-none" />}
+      <ul className="divide-y">{data?.items.map(row => {
+        const self = row.publicId === selfId;
+        return <li key={row.publicId} className="flex flex-wrap items-center gap-3 px-4 py-3">
+          <Avatar persona={row} size={36} />
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-2"><Link className="font-medium hover:underline" href={'/profil/' + row.publicId}>@{row.alias}</Link>
+              {self && <span className="text-xs text-muted-foreground">(kamu)</span>}</span>
+            <span className="mt-1 flex flex-wrap gap-1.5"><RoleChip role={row.role} />
+              {row.mfa ? <span className="st-chip">2FA aktif</span> : <span className="st-chip" data-tone="danger">Menunggu 2FA</span>}</span>
+          </span>
+          {self ? <span className="text-xs text-muted-foreground">Diubah oleh Super Admin lain</span>
+            : <Button size="sm" variant="outline" onClick={() => setTarget(row)}><UserCog className="size-4" /> Ubah peran</Button>}
+        </li>;
+      })}</ul>
+    </section>
+
+    <section className="st-card space-y-4 p-4" aria-labelledby="add-staff-heading">
+      <div>
+        <h2 id="add-staff-heading" className="flex items-center gap-2 font-semibold"><UserPlus className="size-4 text-primary" /> Tambah staf</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Cari alias pengguna. Peran staf baru aktif setelah akunnya menyalakan autentikasi dua faktor.</p>
+      </div>
+      <form onSubmit={search} className="flex gap-2"><label htmlFor="staff-search" className="sr-only">Cari alias</label>
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <input id="staff-search" type="search" className="st-input pl-10" placeholder="Awal alias, minimal 2 huruf" minLength={2} required value={query} onChange={e => setQuery(e.target.value)} />
+        </div>
+        <Button type="submit" className="h-11">Cari</Button></form>
+      {results && <ul className="divide-y rounded-lg border">{results.map(user => {
+        const self = user.publicId === selfId;
+        return <li key={user.publicId} className="flex items-center gap-3 p-3">
+          <Avatar persona={user} size={32} />
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">@{user.alias}{user.role && <RoleChip role={user.role} className="ml-2" />}</span>
+          <Button size="sm" variant={user.role ? 'outline' : 'default'} disabled={self} onClick={() => setTarget(user)}>{user.role ? 'Ubah' : 'Jadikan staf'}</Button>
+        </li>;
+      })}{!results.length && <li className="p-3 text-sm text-muted-foreground">Tidak ada alias yang cocok.</li>}</ul>}
+    </section>
+
+    <RoleDialog target={target} onClose={() => setTarget(undefined)} onDone={() => { setTarget(undefined); void reload(); if (results) void search(); }} />
+  </div>;
+}
+
+function RoleDialog({ target, onClose, onDone }: { target?: RoleTarget; onClose(): void; onDone(): void }) {
+  const [choice, setChoice] = useState<StaffRole | 'NONE'>('MODERATOR');
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+  const [shown, setShown] = useState<RoleTarget>();
+  // Start each opened dialog from a sensible choice: promote newcomers, otherwise the current role.
+  if (target && target !== shown) { setShown(target); setChoice(target.role ?? 'MODERATOR'); setError(''); }
+  const current = target?.role ?? 'NONE';
+  const options: (StaffRole | 'NONE')[] = target?.role ? ['MODERATOR', 'SUPER_ADMIN', 'NONE'] : ['MODERATOR', 'SUPER_ADMIN'];
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!target) return;
+    setError(''); setPending(true);
+    const form = new FormData(event.currentTarget);
+    try {
+      const result = await api<{ role: string; mfa: boolean }>('/admin/staff/' + target.publicId, { method: 'PUT', body: { role: choice, reason: form.get('reason'), password: form.get('password'), totp: form.get('totp') } });
+      sileo.success({ title: choice === 'NONE' ? `Peran @${target.alias} dicabut` : `@${target.alias} sekarang ${roleInfo[choice].label}`,
+        description: choice !== 'NONE' && !result.mfa ? 'Aktif setelah akunnya menyalakan autentikasi dua faktor.' : undefined });
+      onDone();
+    } catch (cause) { setError(errorMessage(cause)); } finally { setPending(false); }
+  }
+  return <Dialog open={!!target} onOpenChange={open => { if (!open) onClose(); }} title={'Peran @' + (target?.alias ?? '')}
+    description="Perubahan peran tercatat di audit dan diberitahukan ke pengguna. Konfirmasi dengan kata sandi dan kode autentikatormu.">
+    <form onSubmit={submit} className="space-y-4">
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 text-sm font-semibold">Pilih peran</legend>
+        {options.map(option => {
+          const { label, description, Icon } = roleInfo[option];
+          return <label key={option} className={cn('flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary',
+            choice === option && (option === 'NONE' ? 'border-destructive bg-destructive/10' : 'border-primary bg-primary/10'))}>
+            <input type="radio" name="role" value={option} checked={choice === option} onChange={() => setChoice(option)} className="sr-only" />
+            <Icon className={cn('mt-0.5 size-5 shrink-0', option === 'NONE' ? 'text-destructive' : option === 'SUPER_ADMIN' ? 'text-warning' : 'text-primary')} aria-hidden="true" />
+            <span className="min-w-0"><span className="flex items-center gap-2 text-sm font-semibold">{label}{option === current && <span className="text-xs font-normal text-muted-foreground">· saat ini</span>}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{description}</span></span>
+          </label>;
+        })}
+      </fieldset>
+      {choice === 'SUPER_ADMIN' && current !== 'SUPER_ADMIN' && <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs text-warning">
+        Super Admin bisa membuka data pribadi pengguna dan mengubah peran staf lain. Berikan hanya kepada orang yang benar-benar dipercaya.</p>}
+      <div className="st-field"><label htmlFor="role-reason">Alasan</label>
+        <textarea id="role-reason" name="reason" className="st-textarea !min-h-20" required minLength={5} maxLength={300} placeholder="Contoh: relawan moderasi wilayah Jawa Barat" /></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="st-field"><label htmlFor="role-password">Kata sandimu</label><PasswordInput id="role-password" name="password" className="st-input" required autoComplete="current-password" /></div>
+        <div className="st-field"><label htmlFor="role-totp">Kode autentikator</label><input id="role-totp" name="totp" className="st-input font-mono tracking-[0.3em]" required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" /></div>
+      </div>
+      {error && <p role="alert" className="st-error">{error}</p>}
+      <Button type="submit" className="w-full" variant={choice === 'NONE' ? 'destructive' : 'default'} disabled={pending || choice === current}>
+        {choice === 'NONE' ? <><ShieldOff className="size-4" /> Cabut peran staf</> : <><ShieldCheck className="size-4" /> Simpan peran</>}
+      </Button>
+    </form>
   </Dialog>;
 }

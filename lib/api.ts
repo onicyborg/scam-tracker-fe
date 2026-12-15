@@ -39,6 +39,8 @@ const messages: Record<string, string> = {
   REAUTH_REQUIRED: 'Kata sandi atau kode autentikator tidak cocok.',
   EMAIL_UNAVAILABLE: 'Alamat email ini belum bisa digunakan.',
   FLAG_ALREADY_RESOLVED: 'Laporan konten ini sudah ditangani.',
+  OWN_ROLE_LOCKED: 'Peranmu sendiri hanya bisa diubah oleh Super Admin lain.',
+  USER_NOT_FOUND: 'Akun tidak ditemukan atau emailnya belum terverifikasi.',
   CANNOT_SUSPEND_SELF: 'Kamu tidak bisa membatasi akunmu sendiri.',
   INVALID_QRIS: 'Kode QRIS tidak terbaca.',
   QRIS_NMID_MISSING: 'QRIS ini tidak memuat NMID sehingga belum bisa dicek.',
