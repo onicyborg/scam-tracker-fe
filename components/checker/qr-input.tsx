@@ -1,12 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
 import { Camera, CheckCircle2, ClipboardPaste, ImageUp, Loader2, RefreshCw, X } from 'lucide-react';
 import { MAX_QRIS_BYTES, parseQris } from '@/contracts/qris-v1';
 import { cn } from '@/lib/utils';
 import { qrImageTypes, readQr, readQrImage } from './read-qr';
 
-export function QrInput({ payload, selectPayload }: { payload: string; selectPayload: (value: string) => void }) {
+export function QrInput({ payload, selectPayload, readyLabel = 'QRIS terbaca, siap dicek', candidatesLabel = 'Pilih kode yang ingin diperiksa' }: {
+  payload: string; selectPayload: (value: string) => void; readyLabel?: string; candidatesLabel?: string;
+}) {
+  const uid = useId();
   const video = useRef<HTMLVideoElement>(null);
   const generation = useRef(0);
   const stream = useRef<MediaStream | null>(null);
@@ -178,7 +181,7 @@ export function QrInput({ payload, selectPayload }: { payload: string; selectPay
               <div className="min-w-0 flex-1">
                 <p className="qr-preview-name">{preview.name}</p>
                 {busy && <p className="qr-state" role="status"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" /> Membaca kode QR…</p>}
-                {!busy && valid && <p className="qr-state is-ok" role="status"><CheckCircle2 className="size-4" /> QRIS terbaca, siap dicek</p>}
+                {!busy && valid && <p className="qr-state is-ok" role="status"><CheckCircle2 className="size-4" /> {readyLabel}</p>}
                 {!busy && candidates.length === 1 && !valid && <p className="qr-state" role="status">Kode QR terbaca, tetapi bukan QRIS yang lengkap.</p>}
                 {!busy && candidates.length > 1 && <p className="qr-state" role="status">{candidates.length} kode terbaca. Pilih salah satu di bawah.</p>}
               </div>
@@ -212,10 +215,10 @@ export function QrInput({ payload, selectPayload }: { payload: string; selectPay
       {error && <p role="alert" className="checker-error">{error}</p>}
       {candidates.length > 1 && (
         <fieldset className="checker-candidates">
-          <legend>Pilih kode yang ingin diperiksa</legend>
+          <legend>{candidatesLabel}</legend>
           {candidates.map((candidate, index) => (
             <label key={candidate}>
-              <input type="radio" name="qr-candidate" checked={payload === candidate} onChange={() => selectPayload(candidate)} />
+              <input type="radio" name={uid + "-candidate"} checked={payload === candidate} onChange={() => selectPayload(candidate)} />
               Kode {index + 1} {parseQris(candidate).status === 'VALID' ? '· QRIS terbaca' : ''}
             </label>
           ))}
@@ -223,12 +226,12 @@ export function QrInput({ payload, selectPayload }: { payload: string; selectPay
       )}
 
       <div className="qr-paste">
-        <button type="button" className="qr-paste-toggle" aria-expanded={pasteOpen} aria-controls="checker-qr-payload-wrap" onClick={() => setPasteOpen(open => !open)}>
+        <button type="button" className="qr-paste-toggle" aria-expanded={pasteOpen} aria-controls={uid + "-payload-wrap"} onClick={() => setPasteOpen(open => !open)}>
           <ClipboardPaste className="size-4" aria-hidden="true" /> Punya teks kode QRIS? Tempel di sini
         </button>
-        <div id="checker-qr-payload-wrap" hidden={!pasteOpen && !(payload && !candidates.length)}>
-          <label htmlFor="checker-qr-payload" className="sr-only">Teks kode QRIS</label>
-          <textarea id="checker-qr-payload" rows={2} maxLength={MAX_QRIS_BYTES} placeholder="000201010211…"
+        <div id={uid + "-payload-wrap"} hidden={!pasteOpen && !(payload && !candidates.length)}>
+          <label htmlFor={uid + "-payload"} className="sr-only">Teks kode QRIS</label>
+          <textarea id={uid + "-payload"} rows={2} maxLength={MAX_QRIS_BYTES} placeholder="000201010211…"
             value={candidates.length ? '' : payload}
             onChange={event => {
               stop();

@@ -15,6 +15,9 @@ import type { Reference } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { DistrictPicker, loadDistricts } from './add-info';
 import { kindMeta, valueLabel } from './kinds';
+import { QrInput } from '@/components/checker/qr-input';
+import { parseQris } from '@/contracts/qris-v1';
+import '@/components/checker/checker.css';
 
 type Target = { kind: string; provider: string; value: string };
 type Evidence = { key: string; id?: string; name: string; size: number; status: 'UPLOADING' | 'CLEAN' | 'REJECTED' | 'PENDING'; note?: string | null };
@@ -63,7 +66,8 @@ export function ReportWizard() {
     }
     if (index === 1) draft.targets.forEach((t, i) => {
       if (['BANK', 'WALLET', 'SOCIAL'].includes(t.kind) && !t.provider) next[`targets.${i}.provider`] = 'Pilih penyedia.';
-      if (!t.value.trim()) next[`targets.${i}.value`] = 'Wajib diisi.';
+      if (!t.value.trim()) next[`targets.${i}.value`] = t.kind === 'QRIS' ? 'Unggah gambar, pindai, atau tempel kode QRIS.' : 'Wajib diisi.';
+      else if (t.kind === 'QRIS' && parseQris(t.value.trim()).status !== 'VALID') next[`targets.${i}.value`] = 'Kode ini bukan QRIS pembayaran yang lengkap. Coba gambar QRIS lain.';
     });
     if (index === 2) {
       if (!evidence.some(e => e.status === 'CLEAN')) next.attachmentIds = 'Lampirkan minimal satu bukti yang lolos pemeriksaan.';
@@ -181,9 +185,14 @@ export function ReportWizard() {
                   <select id={`t${index}p`} className="st-select" value={target.provider} aria-invalid={!!errors[`targets.${index}.provider`]} onChange={e => setTarget(index, { provider: e.target.value })}>
                     <option value="">Pilih…</option>{providers.map(p => <option key={p.code} value={p.code}>{p.label}</option>)}</select>
                 </Field>}
-                <Field id={`t${index}v`} label={valueLabel[target.kind]} error={errors[`targets.${index}.value`]} valid={valid(`targets.${index}.value`)} hint={target.kind === 'QRIS' ? 'Tempel teks hasil pindai QRIS. Kamu bisa memindainya lewat halaman Cek tujuan.' : undefined}>
-                  <input id={`t${index}v`} className="st-input font-mono" value={target.value} aria-invalid={!!errors[`targets.${index}.value`]} autoComplete="off" maxLength={target.kind === 'QRIS' ? 1024 : 120} onChange={e => setTarget(index, { value: e.target.value })} />
-                </Field>
+                {target.kind === 'QRIS' ? <div className="st-field" data-valid={valid(`targets.${index}.value`) ? '' : undefined}>
+                  <span className="st-label">Gambar atau kode QRIS</span>
+                  <p className="st-hint !mt-0">Unggah tangkapan layar atau foto QRIS dari pelaku, atau pindai langsung dengan kamera. Kodenya terbaca otomatis.</p>
+                  <QrInput payload={target.value} selectPayload={value => setTarget(index, { value })} readyLabel="QRIS terbaca dan siap dilaporkan" candidatesLabel="Pilih kode QRIS milik pelaku" />
+                  {errors[`targets.${index}.value`] && <p className="st-error" role="alert">{errors[`targets.${index}.value`]}</p>}
+                </div> : <Field id={`t${index}v`} label={valueLabel[target.kind]} error={errors[`targets.${index}.value`]} valid={valid(`targets.${index}.value`)}>
+                  <input id={`t${index}v`} className="st-input font-mono" value={target.value} aria-invalid={!!errors[`targets.${index}.value`]} autoComplete="off" maxLength={120} onChange={e => setTarget(index, { value: e.target.value })} />
+                </Field>}
               </div>
             </div>;
           })}
