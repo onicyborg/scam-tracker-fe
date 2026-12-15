@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Info, Upload } from 'lucide-react';
+import { Info, MapPin, Upload } from 'lucide-react';
 import { sileo } from 'sileo';
 import { loadReference } from '@/components/app/checker';
 import { Button } from '@/components/ui/button';
+import { Combobox } from '@/components/ui/combobox';
 import { Dialog } from '@/components/ui/dialog';
 import { api, ApiError, errorMessage, uploadAccept, uploadFile } from '@/lib/api';
 import type { District, IntelItem, Reference } from '@/lib/types';
@@ -16,31 +17,11 @@ export const loadDistricts = () => (districtCache ??= api<District[]>('/referenc
 
 export function DistrictPicker({ value, onChange, id, invalid }: { value: string; onChange(code: string): void; id: string; invalid?: boolean }) {
   const [districts, setDistricts] = useState<District[]>([]);
-  const [query, setQuery] = useState('');
   useEffect(() => { void loadDistricts().then(setDistricts).catch(() => undefined); }, []);
-  const selected = districts.find(d => d.code === value);
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q.length < 2 ? [] : districts.filter(d => (d.name + ' ' + d.province).toLowerCase().includes(q)).slice(0, 8);
-  }, [districts, query]);
-  return (
-    <div className="space-y-2">
-      {selected ? (
-        <div className="flex items-center justify-between gap-2 rounded-lg border bg-accent/50 px-3 py-2 text-sm">
-          <span><strong>{selected.name}</strong> · {selected.province}</span>
-          <Button type="button" size="sm" variant="ghost" onClick={() => { onChange(''); setQuery(''); }}>Ganti</Button>
-        </div>
-      ) : (
-        <>
-          <input id={id} className="st-input" aria-invalid={invalid} placeholder="Ketik nama kota atau kabupaten…" value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" />
-          {matches.length > 0 && <ul className="max-h-56 overflow-y-auto rounded-lg border bg-popover" role="listbox" aria-label="Pilihan wilayah">
-            {matches.map(d => <li key={d.code}><button type="button" role="option" aria-selected={false} className="flex min-h-10 w-full flex-col items-start px-3 py-1.5 text-left text-sm hover:bg-muted"
-              onClick={() => { onChange(d.code); setQuery(''); }}><span className="font-medium">{d.name}</span><span className="text-xs text-muted-foreground">{d.province}</span></button></li>)}
-          </ul>}
-        </>
-      )}
-    </div>
-  );
+  const options = useMemo(() => districts.map(d => ({ value: d.code, label: d.name, detail: d.province })), [districts]);
+  return <Combobox id={id} value={value} onChange={onChange} options={options} invalid={invalid}
+    icon={<MapPin className="size-4 shrink-0 text-primary" aria-hidden="true" />}
+    placeholder="Pilih kota atau kabupaten" searchPlaceholder="Cari kota, kabupaten, atau provinsi…" empty="Wilayah tidak ditemukan." />;
 }
 
 export function itemTitle(item: IntelItem) {

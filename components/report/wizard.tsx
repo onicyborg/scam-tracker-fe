@@ -141,7 +141,7 @@ export function ReportWizard() {
           <Field id="title" label="Judul laporan" error={errors.title} valid={valid('title')}>
             <input id="title" className="st-input" maxLength={120} value={draft.title} aria-invalid={!!errors.title} onChange={e => set('title', e.target.value)} placeholder="contoh: Penjual ponsel fiktif di marketplace" />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid items-start gap-4 sm:grid-cols-2">
             <Field id="category" label="Kategori" error={errors.category} valid={valid('category')}>
               <select id="category" className="st-select" value={draft.category} aria-invalid={!!errors.category} onChange={e => set('category', e.target.value)}>
                 <option value="">Pilih kategori…</option>{reference?.categories.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
