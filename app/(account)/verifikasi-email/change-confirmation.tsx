@@ -1,5 +1,7 @@
 'use client';
 
+import { sileo } from 'sileo';
+
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 
@@ -12,7 +14,7 @@ export function ChangeConfirmation({ token }: { token: string }) {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
       });
       setStatus(response.ok ? 'success' : 'error');
-      if (response.ok) history.replaceState(null, '', '/verifikasi-email');
+      if (response.ok) { sileo.success({ title: 'Alamat email diperbarui' }); history.replaceState(null, '', '/verifikasi-email'); }
     } catch {
       setStatus('error');
     }

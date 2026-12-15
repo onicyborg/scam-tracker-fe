@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { MailCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ChangeConfirmation } from './change-confirmation';
-import { AccountHeading } from '../account-heading';
+import { AccountHeading } from '@/components/account/account-heading';
 
 export default async function VerifyEmailPage({ searchParams }: { searchParams: Promise<{ status?: string; error?: string; change?: string }> }) {
   const { status, error, change } = await searchParams;
