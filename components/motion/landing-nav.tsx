@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { SlideIndicator } from './slide-indicator';
+import { smoothScroll } from '@/components/marketing/landing-motion';
 
 const sections = [['fitur', 'Fitur'], ['intelligence', 'Intelligence'], ['cara-kerja', 'Cara kerja'], ['privasi', 'Privasi'], ['faq', 'FAQ']] as const;
 
@@ -13,6 +14,8 @@ function glideTo(target: HTMLElement) {
   const start = window.scrollY;
   const end = Math.max(0, Math.min(target.getBoundingClientRect().top + start - offset, document.documentElement.scrollHeight - innerHeight));
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { window.scrollTo({ top: end, behavior: 'instant' }); return; }
+  // With Lenis running, let it glide so the two never fight over the scroll position.
+  if (smoothScroll.current) { smoothScroll.current.scrollTo(end, { duration: Math.min(1.2, Math.max(0.6, Math.abs(end - start) / 1800)) }); return; }
   const duration = Math.min(900, Math.max(400, Math.abs(end - start) * .25));
   const began = performance.now();
   let cancelled = false;

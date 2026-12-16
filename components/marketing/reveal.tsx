@@ -3,16 +3,21 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
 /** Adds data-visible once the element scrolls into view; CSS handles the (reduced-motion aware) entrance. */
-export function Reveal({ children, className, as: Tag = 'div', delay = 0 }: { children: ReactNode; className?: string; as?: 'div' | 'section' | 'li' | 'article'; delay?: number }) {
+export function Reveal({ children, className, as: Tag = 'div', delay = 0, variant }: {
+  children: ReactNode; className?: string; as?: 'div' | 'section' | 'li' | 'article'; delay?: number;
+  /** Entrance used by LandingMotion when motion is allowed: up (default), left, right, zoom, pop, wipe. */
+  variant?: 'up' | 'left' | 'right' | 'zoom' | 'pop' | 'wipe';
+}) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const element = ref.current;
-    if (!element) return;
+    // LandingMotion (GSAP) takes over when it is running.
+    if (!element || element.closest('.st-motion')) return;
     const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { element.dataset.visible = 'true'; observer.disconnect(); } }, { threshold: 0.18 });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  return <Tag ref={ref as never} className={'st-reveal ' + (className ?? '')} style={{ ['--delay' as string]: delay + 'ms' }}>{children}</Tag>;
+  return <Tag ref={ref as never} data-reveal={variant} className={'st-reveal ' + (className ?? '')} style={{ ['--delay' as string]: delay + 'ms' }}>{children}</Tag>;
 }
 
 /** Pointer-following glow for cards (fine pointers only; CSS hides it elsewhere). */

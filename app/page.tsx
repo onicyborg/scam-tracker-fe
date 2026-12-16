@@ -9,6 +9,7 @@ import { ExplodedReport } from '@/components/marketing/exploded-report';
 import { IntelDemo } from '@/components/marketing/intel-demo';
 import { MorphText } from '@/components/marketing/morph-text';
 import { PersonaMorph } from '@/components/marketing/persona-morph';
+import { LandingMotion } from '@/components/marketing/landing-motion';
 import { Reveal, SpotlightGroup } from '@/components/marketing/reveal';
 import { getMe } from '@/lib/session';
 import '@/app/(app)/app.css';
@@ -38,6 +39,7 @@ export default async function Landing() {
   const signedIn = !!me;
   return (
     <div className="st-landing">
+      <LandingMotion />
       <header className="st-nav">
         <div className="st-wrap st-nav-inner">
           <BrandLink />
@@ -87,7 +89,7 @@ export default async function Landing() {
             <Reveal className="st-heading"><p className="st-kicker">Fitur</p><h2>Semua yang kamu butuhkan untuk tidak jadi korban berikutnya.</h2>
               <p>Dari pengecekan sebelum bayar sampai dokumen untuk aparat, dalam satu alur yang sederhana.</p></Reveal>
             <SpotlightGroup className="st-bento">
-              {features.map((f, i) => <Reveal key={f.title} as="article" delay={i * 60} className={'st-feature' + (f.wide ? ' is-wide' : '') + (f.flagship ? ' is-flagship' : '')}>
+              {features.map((f, i) => <Reveal key={f.title} as="article" delay={i * 60} variant="pop" className={'st-feature' + (f.wide ? ' is-wide' : '') + (f.flagship ? ' is-flagship' : '')}>
                 <div data-spotlight className="st-feature-inner">
                   <span className="st-feature-icon"><f.icon className="size-5" /></span>
                   {f.flagship && <span className="st-badge">Unggulan</span>}
@@ -102,7 +104,7 @@ export default async function Landing() {
 
         <section className="st-section st-section-alt" id="intelligence">
           <div className="st-wrap st-split">
-            <Reveal className="st-heading st-left">
+            <Reveal className="st-heading st-left" variant="left">
               <p className="st-kicker">Fitur unggulan · Intelligence scammer</p>
               <h2>Satu laporan, satu peta jaringan pelaku.</h2>
               <p>Setiap laporan punya <strong>canvas</strong>. Isinya kepingan <strong>informasi</strong> yang saling terhubung: rekening penerima, e-wallet tempat dana dipindah, nomor WhatsApp, akun media sosial, sampai lokasi.</p>
@@ -113,7 +115,7 @@ export default async function Landing() {
               </ul>
               <p className="st-note">Semua nomor di canvas ikut dicocokkan oleh fitur Cek tujuan. Satu laporan bisa melindungi banyak orang.</p>
             </Reveal>
-            <Reveal delay={120}><IntelDemo /></Reveal>
+            <Reveal delay={120} variant="right"><IntelDemo /></Reveal>
           </div>
         </section>
 
@@ -126,16 +128,16 @@ export default async function Landing() {
               {[['Cek', 'Masukkan rekening, e-wallet, QRIS, atau nomor HP. Lihat laporan yang cocok beserta diskusinya.'],
                 ['Laporkan', 'Pernah tertipu? Ceritakan kronologi, tujuan pembayaran, dan bukti. Laporan langsung tayang.'],
                 ['Hubungkan', 'Komunitas menambah informasi di canvas dan berdiskusi. Ekspor PDF saat siap melapor ke aparat.']].map(([title, text], i) =>
-                <Reveal as="li" key={title} delay={i * 90}><span>{String(i + 1).padStart(2, '0')}</span><h3>{title}</h3><p>{text}</p></Reveal>)}
+                <Reveal as="li" key={title} delay={i * 90} variant="zoom"><span>{String(i + 1).padStart(2, '0')}</span><h3>{title}</h3><p>{text}</p></Reveal>)}
             </ol>
           </div>
         </section>
 
         <section className="st-section st-section-alt">
           <div className="st-wrap st-split">
-            <Reveal className="st-heading st-left"><p className="st-kicker">Kenapa harus cek?</p><h2>Lima detik sebelum transfer bisa menyelamatkan tabunganmu.</h2>
+            <Reveal className="st-heading st-left" variant="left"><p className="st-kicker">Kenapa harus cek?</p><h2>Lima detik sebelum transfer bisa menyelamatkan tabunganmu.</h2>
               <p>Geser pembatas untuk membandingkan. Data di samping hanyalah contoh.</p></Reveal>
-            <Reveal delay={120}>
+            <Reveal delay={120} variant="wipe">
               <BeforeAfter label="Bandingkan transfer tanpa dan dengan pengecekan" before={
                 <div className="st-ba-panel is-before"><span className="st-ba-label">Tanpa pengecekan</span>
                   <p className="st-ba-amount">Rp 3.500.000</p><p>Transfer ke BCA •••• 4417</p><p className="st-ba-status">Terkirim. Penjual tidak bisa dihubungi.</p></div>
@@ -150,8 +152,8 @@ export default async function Landing() {
 
         <section className="st-section" id="privasi">
           <div className="st-wrap st-split st-split-rev">
-            <Reveal delay={100}><PersonaMorph /></Reveal>
-            <Reveal className="st-heading st-left"><p className="st-kicker">Privasi</p><h2>Berani melapor tanpa takut di-doxing.</h2>
+            <Reveal delay={100} variant="left"><PersonaMorph /></Reveal>
+            <Reveal className="st-heading st-left" variant="right"><p className="st-kicker">Privasi</p><h2>Berani melapor tanpa takut di-doxing.</h2>
               <p>Kamu berinteraksi dengan persona samaran yang bisa diubah kapan saja. Email, WhatsApp, dan data diri tersimpan terenkripsi di brankas terpisah.</p>
               <ul className="st-checklist">
                 <li><b>Terverifikasi</b> email, WhatsApp, nama, tanggal lahir, dan gender wajib untuk melapor.</li>
@@ -165,13 +167,13 @@ export default async function Landing() {
         <section className="st-section st-section-alt" id="faq">
           <div className="st-wrap st-faq">
             <Reveal className="st-heading"><p className="st-kicker">FAQ</p><h2>Pertanyaan yang sering muncul</h2></Reveal>
-            <div>{faqs.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
+            <Reveal delay={80}>{faqs.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</Reveal>
           </div>
         </section>
 
         <section className="st-cta">
           <div className="st-hero-bg" aria-hidden="true"><i className="st-blob b1" /><i className="st-blob b2" /></div>
-          <Reveal className="st-wrap st-cta-inner">
+          <Reveal className="st-wrap st-cta-inner" variant="zoom">
             <Users className="size-10 text-primary" aria-hidden="true" />
             <h2>Satu laporanmu bisa mencegah korban berikutnya.</h2>
             <p>Gabung dengan komunitas yang saling menjaga. Gratis selamanya untuk pengecekan.</p>
