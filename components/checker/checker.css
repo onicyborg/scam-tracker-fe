@@ -15,7 +15,7 @@
 .checker-submit:disabled { background: var(--muted); color: var(--muted-foreground); cursor: default; }
 
 /* QRIS input: dropzone, camera viewfinder, paste fallback. Functional motion only, under 200ms except the scan line. */
-.qr-input { display: grid; gap: .75rem; min-width: 0; }
+.qr-input { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; min-width: 0; }
 .qr-dropzone { position: relative; border-radius: 14px; transition: background-color 150ms, box-shadow 150ms, transform 150ms, border-color 150ms; border: 1.5px dashed color-mix(in oklab, var(--primary) 45%, var(--border)); background: color-mix(in oklab, var(--accent) 22%, var(--card)); }
 .qr-dropzone:hover { border-color: var(--primary); background: color-mix(in oklab, var(--accent) 38%, var(--card)); }
 .qr-dropzone.is-dragging { border-style: solid; border-color: var(--primary); background: color-mix(in oklab, var(--accent) 60%, var(--card));

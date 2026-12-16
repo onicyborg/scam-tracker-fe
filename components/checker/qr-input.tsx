@@ -183,7 +183,7 @@ export function QrInput({ payload, selectPayload, onImage, readyLabel = 'QRIS te
               {/* eslint-disable-next-line @next/next/no-img-element -- local object URL preview */}
               <img src={preview.url} alt="" />
               <div className="min-w-0 flex-1">
-                <p className="qr-preview-name">{preview.name}</p>
+                <p className="qr-preview-name" title={preview.name}>{preview.name}</p>
                 {busy && <p className="qr-state" role="status"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" /> Membaca kode QR…</p>}
                 {!busy && valid && <p className="qr-state is-ok" role="status"><CheckCircle2 className="size-4" /> {readyLabel}</p>}
                 {!busy && candidates.length === 1 && !valid && <p className="qr-state" role="status">Kode QR terbaca, tetapi bukan QRIS yang lengkap.</p>}
