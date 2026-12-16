@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import 'sileo/styles.css';
 import './globals.css';
@@ -13,11 +13,20 @@ const sans = localFont({ variable: '--plex-sans', src: [
 ] });
 const mono = localFont({ variable: '--plex-mono', src: '../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2', weight: '500' });
 
+const description = 'Cek rekening, e-wallet, QRIS, dan nomor HP sebelum transfer. Laporan korban dan intelligence penipuan dari komunitas.';
+
 export const metadata: Metadata = {
-  title: 'ScamTracker',
-  description: 'Cek rekening, e-wallet, QRIS, dan nomor HP sebelum transfer. Laporan korban dan intelligence penipuan dari komunitas.',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://scamtracker.geats.web.id'),
+  title: { default: 'ScamTracker', template: '%s · ScamTracker' },
+  description,
+  applicationName: 'ScamTracker',
   robots: { index: false, follow: false },
+  // Link previews in WhatsApp, Telegram and social apps. The image comes from app/opengraph-image.tsx.
+  openGraph: { type: 'website', siteName: 'ScamTracker', locale: 'id_ID', title: 'ScamTracker · Cek dulu sebelum transfer', description, url: '/' },
+  twitter: { card: 'summary_large_image', title: 'ScamTracker · Cek dulu sebelum transfer', description },
 };
+
+export const viewport: Viewport = { themeColor: '#050D13' };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="id" className={`dark ${sans.variable} ${mono.variable}`}>
