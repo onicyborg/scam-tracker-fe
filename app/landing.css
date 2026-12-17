@@ -27,9 +27,9 @@
 .st-blob.b2 { width: 30rem; height: 30rem; right: -10rem; top: 4rem; background: radial-gradient(circle at 60% 40%, #6366F1, #0C1A24 70%); opacity: .35; animation-duration: 28s; animation-delay: -6s; }
 .st-blob.b3 { width: 22rem; height: 22rem; left: 40%; bottom: -10rem; background: radial-gradient(circle, #FBBF24, transparent 70%); opacity: .18; animation-duration: 18s; animation-delay: -3s; }
 @keyframes st-blob {
-  0% { transform: translate(0, 0) rotate(0) scale(1); border-radius: 42% 58% 63% 37% / 45% 40% 60% 55%; }
-  50% { transform: translate(4rem, 2rem) rotate(40deg) scale(1.08); border-radius: 63% 37% 41% 59% / 58% 62% 38% 42%; }
-  100% { transform: translate(-2rem, 4rem) rotate(-20deg) scale(.95); border-radius: 37% 63% 52% 48% / 36% 55% 45% 64%; }
+  0% { transform: translate(0, 0) rotate(0) scale(1); }
+  50% { transform: translate(4rem, 2rem) rotate(40deg) scale(1.08); }
+  100% { transform: translate(-2rem, 4rem) rotate(-20deg) scale(.95); }
 }
 .st-grid { position: absolute; inset: 0; background-image: radial-gradient(var(--grid-dot, #1E3A4A) 1px, transparent 1px); background-size: 26px 26px; mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, black, transparent); opacity: .6; }
 .st-hero-inner { display: grid; gap: 3rem; align-items: center; }
@@ -202,6 +202,20 @@
 .st-footer-inner p { margin-top: .75rem; max-width: 28rem; line-height: 1.6; }
 .st-footer nav { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: start; }
 .st-footer a:hover { color: var(--foreground); }
+
+/* Touch screens (iPhone Safari above all): no endless repaint loops, no live blur behind scrolling content.
+   Glows stay as soft static gradients; the hero checker stays fully usable. */
+@media (hover: none), (pointer: coarse) {
+  .st-blob { filter: none; animation: none; background-image: radial-gradient(closest-side, var(--blob, #2DD4BF), transparent); }
+  .st-blob.b1 { --blob: color-mix(in oklab, #2DD4BF 70%, transparent); }
+  .st-blob.b2 { --blob: color-mix(in oklab, #6366F1 70%, transparent); }
+  .st-blob.b3 { --blob: color-mix(in oklab, #FBBF24 60%, transparent); }
+  .st-nav { backdrop-filter: none; background: color-mix(in oklab, var(--background) 94%, transparent); }
+  .st-hero-card::before { animation: none; }
+  .st-morph { filter: none; }
+  .st-persona-face, .st-persona-vault, .st-persona[data-vault='true'] .st-persona-face { filter: none; }
+  .st-demo-node rect { filter: none; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .st-blob, .st-floating span, .st-hero-card::before, .st-live-dot, .st-marquee-track { animation: none !important; }
