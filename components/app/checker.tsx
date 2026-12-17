@@ -72,7 +72,7 @@ export function Checker({ initialType = 'BANK', compact = false, onChecked }: { 
           <SlideIndicator className="rounded-lg bg-card shadow-[0_2px_12px_rgb(0_0_0/.35)]" />
           {checkTypes.map(({ type: option, short, label, icon: Icon }) => (
             <button key={option} type="button" role="tab" aria-selected={type === option} aria-label={label} onClick={() => choose(option)}
-              className={cn('relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[0.72rem] font-semibold sm:flex-row sm:gap-1.5 sm:text-sm',
+              className={cn('relative flex min-h-12 touch-manipulation flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[0.72rem] font-semibold sm:flex-row sm:gap-1.5 sm:text-sm',
                 type === option ? 'bg-card text-foreground shadow-[0_2px_12px_rgb(0_0_0/.35)]' : 'text-muted-foreground hover:text-foreground')}>
               <Icon className={cn('size-4', type === option && 'text-primary')} aria-hidden="true" />{short}
             </button>

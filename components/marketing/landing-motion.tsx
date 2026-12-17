@@ -35,12 +35,17 @@ export function LandingMotion() {
         const root = document.querySelector<HTMLElement>('.st-landing');
         if (!root) return;
 
-        const lenis = new LenisClass({ autoRaf: false, lerp: 0.11, wheelMultiplier: 0.95 });
+        // Smooth scrolling and scroll-scrubbed parallax only where there is a mouse. On touch screens native
+        // momentum scrolling is already smooth, and per-frame scrubbing of large blurred layers makes iPhones stutter.
+        const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+        const lenis = fine ? new LenisClass({ autoRaf: false, lerp: 0.11, wheelMultiplier: 0.95 }) : null;
         smoothScroll.current = lenis;
-        lenis.on('scroll', ScrollTrigger.update);
-        const tick = (time: number) => lenis.raf(time * 1000);
-        gsap.ticker.add(tick);
-        gsap.ticker.lagSmoothing(0);
+        const tick = (time: number) => lenis?.raf(time * 1000);
+        if (lenis) {
+          lenis.on('scroll', ScrollTrigger.update);
+          gsap.ticker.add(tick);
+          gsap.ticker.lagSmoothing(0);
+        }
 
         const ctx = gsap.context(() => {
           root.classList.add('st-motion');
@@ -72,6 +77,7 @@ export function LandingMotion() {
             }),
           });
 
+          if (!fine || !lenis) return;
           // Depth while scrolling: glows drift, the hero copy and its floating chips ease away at different speeds.
           // Blobs already run a CSS transform animation, so the scroll drift goes through the separate `translate` property (CSS variables).
           const drift = (target: string, px: string, py: string) => gsap.to(target, { '--px': px, '--py': py, ease: 'none', scrollTrigger: { trigger: '.st-hero', start: 'top top', end: 'bottom top', scrub: true } });
@@ -96,7 +102,7 @@ export function LandingMotion() {
           ctx.revert();
           root.classList.remove('st-motion');
           gsap.ticker.remove(tick);
-          lenis.destroy();
+          lenis?.destroy();
           smoothScroll.current = null;
         };
       },
