@@ -16,8 +16,24 @@ export function MorphText({ words, className }: { words: string[]; className?: s
 
   useEffect(() => {
     if (reduced || words.length < 2) return;
-    let frame = 0, morph = 0, cooldown = 1.6, current = 0, last = performance.now(), paused = false;
-    const morphTime = 1.05, holdTime = 2.2;
+    const morphTime = 1050, holdTime = 2200;
+    let frame = 0, timer = 0, current = 0;
+    const show = (i: number) => {
+      if (!a.current || !b.current) return;
+      a.current.textContent = words[i % words.length];
+      b.current.textContent = words[(i + 1) % words.length];
+    };
+    // Touch devices (iPhone above all) render SVG filters and animated blur on the CPU: there the word swaps with a
+    // short compositor-only fade instead of the gooey morph, and nothing runs between swaps.
+    if (!matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      const swap = () => {
+        current = (current + 1) % words.length; setIndex(current);
+        if (a.current) { a.current.textContent = words[current]; a.current.animate([{ opacity: 0, transform: 'translateY(.15em)' }, { opacity: 1, transform: 'none' }], { duration: 350, easing: 'ease-out' }); }
+        timer = window.setTimeout(swap, 3200);
+      };
+      timer = window.setTimeout(swap, 3200);
+      return () => clearTimeout(timer);
+    }
     const set = (fraction: number) => {
       if (!a.current || !b.current) return;
       const f = Math.max(fraction, 0.0001);
@@ -27,30 +43,21 @@ export function MorphText({ words, className }: { words: string[]; className?: s
       a.current.style.filter = `blur(${Math.min(8 / Math.max(r, 0.0001) - 8, 100)}px)`;
       a.current.style.opacity = `${Math.pow(r, 0.4) * 100}%`;
     };
-    const show = (i: number) => {
-      if (!a.current || !b.current) return;
-      a.current.textContent = words[i % words.length];
-      b.current.textContent = words[(i + 1) % words.length];
+    // Frames run only while a morph is in progress; the hold between morphs is a plain timer.
+    const morph = () => {
+      const begin = performance.now();
+      const tick = (now: number) => {
+        const fraction = (now - begin) / morphTime;
+        if (fraction < 1) { set(fraction); frame = requestAnimationFrame(tick); return; }
+        current = (current + 1) % words.length; setIndex(current); show(current);
+        if (a.current && b.current) { a.current.style.filter = ''; a.current.style.opacity = '100%'; b.current.style.filter = ''; b.current.style.opacity = '0%'; }
+        timer = window.setTimeout(morph, holdTime);
+      };
+      frame = requestAnimationFrame(tick);
     };
     show(0);
-    const tick = (now: number) => {
-      frame = requestAnimationFrame(tick);
-      const dt = Math.min((now - last) / 1000, 0.1); last = now;
-      if (paused) return;
-      cooldown -= dt;
-      if (cooldown <= 0) {
-        morph += dt;
-        const fraction = morph / morphTime;
-        if (fraction >= 1) {
-          current = (current + 1) % words.length; setIndex(current); show(current); morph = 0; cooldown = holdTime;
-          if (a.current && b.current) { a.current.style.filter = ''; a.current.style.opacity = '100%'; b.current.style.filter = ''; b.current.style.opacity = '0%'; }
-        } else set(fraction);
-      }
-    };
-    const visibility = () => { paused = document.hidden; last = performance.now(); };
-    document.addEventListener('visibilitychange', visibility);
-    frame = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', visibility); };
+    timer = window.setTimeout(morph, 1600);
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
   }, [reduced, words]);
 
   return (
