@@ -23,13 +23,13 @@ export default async function HomePage() {
     <Page>
       <section className="st-card relative mb-6 overflow-hidden p-6 sm:p-8">
         <div className="pointer-events-none absolute -right-20 -top-28 size-80 rounded-full bg-primary/15 blur-3xl" aria-hidden="true" />
-        <div className="relative flex flex-wrap items-center gap-5">
+        <div className="relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-5 sm:flex sm:flex-wrap sm:gap-5">
           <Avatar persona={me.persona} size={64} className="rounded-2xl" />
           <div className="min-w-0 flex-1">
             <p className="text-sm text-muted-foreground">Selamat datang kembali,</p>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">@{me.persona.alias}</h1>
+            <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">@{me.persona.alias}</h1>
           </div>
-          <Button asChild size="lg"><Link href="/lapor"><FilePlus2 className="size-4" /> Buat laporan</Link></Button>
+          <Button asChild size="lg" className="col-span-2 w-full sm:w-auto"><Link href="/lapor"><FilePlus2 className="size-4" /> Buat laporan</Link></Button>
         </div>
         {me.level !== 'VERIFIED' && <div className="relative mt-6 rounded-xl border border-warning/40 bg-warning-surface p-4">
           <p className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-warning" /> Satu langkah lagi untuk berkontribusi penuh</p>
