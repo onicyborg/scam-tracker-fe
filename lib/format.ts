@@ -17,3 +17,7 @@ export function relative(value: string | Date) {
 }
 
 export const fileSize = (bytes: number) => bytes < 1024 * 1024 ? Math.ceil(bytes / 1024) + ' KB' : (bytes / 1024 / 1024).toFixed(1) + ' MB';
+
+const monthFormat = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+/** "2026-10" → "Oktober 2026". */
+export const formatMonth = (month: string) => monthFormat.format(new Date(month + '-01T00:00:00Z'));
