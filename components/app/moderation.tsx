@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
-import { Ban, Crown, Eye, EyeOff, Flag, Gavel, KeyRound, ListChecks, Lock, LockOpen, Search, ShieldAlert, ShieldCheck, ShieldOff, UserCog, UserPlus, Users } from 'lucide-react';
+import { Ban, Crown, Eye, EyeOff, Flag, Gavel, Globe, KeyRound, ListChecks, Lock, LockOpen, Search, ShieldAlert, ShieldCheck, ShieldOff, UserCog, UserPlus, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { sileo } from 'sileo';
 import { Avatar } from '@/components/app/avatar';
@@ -15,18 +15,19 @@ import { api, errorMessage, useApi } from '@/lib/api';
 import { formatTime, relative } from '@/lib/format';
 import type { Persona, PrivateProfile } from '@/lib/types';
 import { SlideIndicator } from '@/components/motion/slide-indicator';
+import { PublicSourcesAdmin } from '@/components/app/public-sources-admin';
 
 type FlagRow = { id: string; kind: 'ABUSE' | 'DISPUTE'; targetType: string; targetId: string; reason: string; status: string; resolution: string | null; createdAt: string;
   reporter: Persona; target: { code: string; preview: string; hidden: boolean; author: Persona } | null };
-type Summary = { openFlags: number; disputes: number; reportsToday: number; hiddenReports: number; pendingScans: number; suspended: number;
+type Summary = { openFlags: number; disputes: number; reportsToday: number; hiddenReports: number; pendingScans: number; suspended: number; sourceCorrections?: number;
   audit: { id: string; action: string; targetType: string; targetId: string; reason: string | null; createdAt: string; actor: Persona }[] };
 const targetLabel: Record<string, string> = { REPORT: 'Laporan', MESSAGE: 'Pesan diskusi', INTEL: 'Informasi canvas' };
 
-type Tab = 'antrean' | 'ringkasan' | 'pengguna' | 'staf';
+type Tab = 'antrean' | 'ringkasan' | 'pengguna' | 'sumber' | 'staf';
 export function Moderation({ superAdmin, selfId }: { superAdmin: boolean; selfId: string }) {
   const [tab, setTab] = useState<Tab>('antrean');
   const tabs: [Tab, string, typeof Flag][] = [['antrean', 'Antrean laporan konten', Flag], ['ringkasan', 'Ringkasan & audit', ListChecks], ['pengguna', 'Pengguna', Users]];
-  if (superAdmin) tabs.push(['staf', 'Kelola staf', UserCog]);
+  if (superAdmin) tabs.push(['sumber', 'Info sumber publik', Globe], ['staf', 'Kelola staf', UserCog]);
   return <div className="space-y-5">
     <div className="st-tabs" role="tablist">
       <SlideIndicator />
@@ -36,6 +37,7 @@ export function Moderation({ superAdmin, selfId }: { superAdmin: boolean; selfId
     {tab === 'antrean' && <Queue />}
     {tab === 'ringkasan' && <Overview />}
     {tab === 'pengguna' && <UserDirectory superAdmin={superAdmin} selfId={selfId} />}
+    {tab === 'sumber' && superAdmin && <PublicSourcesAdmin />}
     {tab === 'staf' && superAdmin && <StaffTools selfId={selfId} />}
   </div>;
 }
@@ -90,9 +92,10 @@ function Overview() {
   if (error) return <p role="alert" className="text-sm text-destructive">{errorMessage(error)}</p>;
   if (!data) return <div className="h-40 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" />;
   const cards = [['Laporan konten terbuka', data.openFlags], ['Sanggahan terbuka', data.disputes], ['Laporan 24 jam', data.reportsToday],
-    ['Laporan disembunyikan', data.hiddenReports], ['Berkas menunggu pindai', data.pendingScans], ['Akun dibatasi', data.suspended]] as const;
+    ['Laporan disembunyikan', data.hiddenReports], ['Berkas menunggu pindai', data.pendingScans], ['Akun dibatasi', data.suspended],
+    ['Koreksi sumber publik', data.sourceCorrections ?? 0]] as const;
   return <div className="space-y-5">
-    <dl className="grid gap-3 sm:grid-cols-3 xl:grid-cols-6">{cards.map(([label, value]) => <div key={label} className="st-card p-4"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd></div>)}</dl>
+    <dl className="grid gap-3 sm:grid-cols-3 xl:grid-cols-7">{cards.map(([label, value]) => <div key={label} className="st-card p-4"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd></div>)}</dl>
     <section className="st-card overflow-hidden"><h2 className="border-b px-4 py-3 font-semibold">Audit terbaru</h2>
       <ul className="divide-y text-sm">{data.audit.map(row => <li key={row.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
         <span className="font-mono text-xs text-primary">{row.action}</span><span className="text-muted-foreground">{row.targetType}</span>

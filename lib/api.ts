@@ -89,7 +89,7 @@ export function useApi<T>(path: string | null) {
   return { data, error, loading, reload: () => load(true), setData };
 }
 
-export async function uploadFile(file: File, purpose: 'EVIDENCE' | 'CHAT' | 'INTEL') {
+export async function uploadFile(file: File, purpose: 'EVIDENCE' | 'CHAT' | 'INTEL' | 'SOURCE') {
   const created = await api<{ id: string; name: string; status: string }>('/uploads?purpose=' + purpose, {
     method: 'POST', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) },
   });
