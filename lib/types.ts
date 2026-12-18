@@ -63,6 +63,10 @@ export type CheckResult = {
   display: { type: string; providerLabel: string | null; masked: string };
   reportCount: number; approvedReportCount: number; disclaimer: string;
   matches: { report: ReportSummary; match: { itemId: string; status: IntelStatus; relation: string | null; isPrimaryTarget: boolean } }[];
+  /** Cases a Super Admin curated from public posts; shown apart from reports. Older API versions omit it. */
+  publicSources?: PublicSource[];
 };
+
+export type PublicSource = { id: string; source: 'FACEBOOK_GROUP'; postedMonth: string; modus: string };
 
 export type Notification = { id: string; type: string; title: string; body: string; reportCode: string | null; read: boolean; createdAt: string };

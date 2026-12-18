@@ -11,6 +11,7 @@ import type { CheckResult, Reference } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import '@/components/checker/checker.css';
 import { SlideIndicator } from '@/components/motion/slide-indicator';
+import { PublicSources } from '@/components/checker/public-sources';
 
 export const checkTypes = [
   { type: 'BANK', label: 'Rekening bank', short: 'Bank', icon: Landmark },
@@ -117,6 +118,7 @@ export function CheckOutcome({ result, compact }: { result: CheckResult; compact
   const Icon = result.status === 'REPORTED' ? AlertTriangle : result.status === 'MENTIONED' ? CircleHelp : SearchCheck;
   const shown = compact ? result.matches.slice(0, 2) : result.matches;
   return (
+    <div className="space-y-3">
     <section className={cn('st-fade-in overflow-hidden rounded-xl border',
       tone === 'danger' ? 'border-destructive/50 bg-danger-surface' : tone === 'warning' ? 'border-warning/50 bg-warning-surface' : 'bg-card')}>
       <div className="flex gap-3 p-4">
@@ -156,5 +158,7 @@ export function CheckOutcome({ result, compact }: { result: CheckResult; compact
       </ul>}
       <p className="border-t px-4 py-2.5 text-xs text-muted-foreground">{result.disclaimer}</p>
     </section>
+    <PublicSources items={result.publicSources ?? []} />
+    </div>
   );
 }
