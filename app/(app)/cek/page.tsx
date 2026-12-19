@@ -3,7 +3,7 @@ import { Lightbulb } from 'lucide-react';
 import { Checker } from '@/components/app/checker';
 import { Page, PageHeader } from '@/components/app/shell';
 
-export const metadata: Metadata = { title: 'Cek tujuan transaksi · ScamTracker' };
+export const metadata: Metadata = { title: 'Cek tujuan transaksi' };
 
 const tips = [
   'Cek rekening, e-wallet, QRIS, atau nomor HP penerima sebelum mentransfer.',

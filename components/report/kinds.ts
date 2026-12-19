@@ -14,7 +14,9 @@ export const kindMeta: Record<string, { label: string; icon: typeof Landmark; co
   NOTE: { label: 'Catatan', icon: NotebookPen, color: '#CBD5E1', relations: ['Pola yang sama di laporan lain', 'Temuan tambahan'] },
 };
 
-export const kindLabel = (kind: string) => kindMeta[kind]?.label ?? kind;
+/** `rootLabel` names the canvas root where it is not a report, such as a public-source room. */
+export const kindLabel = (kind: string, rootLabel?: string) => (kind === 'REPORT' && rootLabel) || (kindMeta[kind]?.label ?? kind);
+export const SOURCE_ROOT_LABEL = 'Sumber publik';
 export const statusText: Record<string, string> = { APPROVED: 'Disetujui', PROPOSED: 'Usulan', REJECTED: 'Ditolak' };
 export const valueLabel: Record<string, string> = {
   BANK: 'Nomor rekening', WALLET: 'Nomor e-wallet', QRIS: 'Kode QRIS (teks hasil pindai)', PHONE: 'Nomor HP / WhatsApp',

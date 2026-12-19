@@ -18,7 +18,7 @@ import { SlideIndicator } from '@/components/motion/slide-indicator';
 import { PublicSourcesAdmin } from '@/components/app/public-sources-admin';
 
 type FlagRow = { id: string; kind: 'ABUSE' | 'DISPUTE'; targetType: string; targetId: string; reason: string; status: string; resolution: string | null; createdAt: string;
-  reporter: Persona; target: { code: string; preview: string; hidden: boolean; author: Persona } | null };
+  reporter: Persona; target: { code: string; roomKind?: 'REPORT' | 'PUBLIC_SOURCE'; preview: string; hidden: boolean; author: Persona } | null };
 type Summary = { openFlags: number; disputes: number; reportsToday: number; hiddenReports: number; pendingScans: number; suspended: number; sourceCorrections?: number;
   audit: { id: string; action: string; targetType: string; targetId: string; reason: string | null; createdAt: string; actor: Persona }[] };
 const targetLabel: Record<string, string> = { REPORT: 'Laporan', MESSAGE: 'Pesan diskusi', INTEL: 'Informasi canvas' };
@@ -54,7 +54,8 @@ function Queue() {
     <ul className="space-y-3">{data?.items.map(row => <li key={row.id} className="st-card p-4">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span className="st-chip" data-tone={row.kind === 'DISPUTE' ? 'warning' : 'danger'}>{row.kind === 'DISPUTE' ? 'Sanggahan' : 'Konten bermasalah'}</span>
-        <span>{targetLabel[row.targetType]}</span>{row.target && <Link href={'/laporan/' + row.target.code} className="font-mono text-primary hover:underline">{row.target.code}</Link>}
+        <span>{targetLabel[row.targetType]}</span>{row.target && <Link href={(row.target.roomKind === 'PUBLIC_SOURCE' ? '/sumber/' : '/laporan/') + row.target.code} className="font-mono text-primary hover:underline">{row.target.code}</Link>}
+        {row.target?.roomKind === 'PUBLIC_SOURCE' && <span className="st-chip" data-tone="warning">Sumber publik</span>}
         <span>· {relative(row.createdAt)} oleh @{row.reporter.alias}</span>
       </div>
       {row.target && <blockquote className="mt-3 border-l-2 border-primary/50 pl-3 text-sm">{row.target.preview}

@@ -5,20 +5,21 @@ import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { io } from 'socket.io-client';
-import { CalendarDays, FileDown, FileText, Flag, Image as ImageIcon, MapPin, MessagesSquare, Network, ShieldCheck, Undo2, Wallet, ZoomIn } from 'lucide-react';
+import { CalendarDays, ExternalLink, FileDown, FileText, Flag, Globe, Image as ImageIcon, MapPin, MessageSquareWarning, MessagesSquare, Network, ShieldCheck, Undo2, Wallet, ZoomIn } from 'lucide-react';
 import { sileo } from 'sileo';
 import { Avatar, PersonaName } from '@/components/app/avatar';
 import { EmptyState } from '@/components/app/report-card';
+import { CorrectionDialog } from '@/components/checker/public-sources';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Lightbox } from '@/components/ui/lightbox';
 import { api, errorMessage, fileUrl } from '@/lib/api';
-import { fileSize, formatDate, rupiah } from '@/lib/format';
+import { fileSize, formatDate, formatMonth, rupiah } from '@/lib/format';
 import type { IntelItem, Message, ReportDetail } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { AddInfoDialog } from './add-info';
 import { useMessages } from './use-messages';
-import { kindLabel, kindMeta } from './kinds';
+import { kindLabel, kindMeta, SOURCE_ROOT_LABEL } from './kinds';
 import { SlideIndicator } from '@/components/motion/slide-indicator';
 
 type Tab = 'ringkasan' | 'canvas' | 'diskusi';
@@ -42,6 +43,7 @@ export function ReportRoom({ code, viewerId }: { code: string; viewerId?: string
   const [adding, setAdding] = useState<{ parentId?: string; source?: { messageId: string; text: string; attachmentId?: string | null } }>();
   const [flag, setFlag] = useState<FlagTarget>();
   const [withdrawing, setWithdrawing] = useState(false);
+  const [correcting, setCorrecting] = useState(false);
   const [gate, setGate] = useState(false);
 
   const load = useCallback(async () => {
@@ -49,6 +51,13 @@ export function ReportRoom({ code, viewerId }: { code: string; viewerId?: string
   }, [code]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount; state is set after the request resolves.
   useEffect(() => { void load(); }, [load]);
+
+  // A public-source room lives under /sumber and a report under /laporan; links from notifications use /laporan.
+  const isSource = report?.kind === 'PUBLIC_SOURCE';
+  const base = isSource ? '/sumber/' : '/laporan/';
+  useEffect(() => {
+    if (report && !pathname.startsWith(base)) router.replace(base + report.code + window.location.search);
+  }, [report, pathname, base, router]);
 
   const { fresh } = messages;
   useEffect(() => {
@@ -65,7 +74,8 @@ export function ReportRoom({ code, viewerId }: { code: string; viewerId?: string
   const setTab = (next: Tab) => window.history.replaceState(null, '', pathname + (next === 'ringkasan' ? '' : '?tab=' + next));
   const signInHref = '/masuk';
 
-  if (error) return <EmptyState icon={FileText} title="Laporan tidak tersedia" action={<Button asChild variant="outline"><Link href="/laporan">Kembali ke daftar</Link></Button>}>{errorMessage(error)}</EmptyState>;
+  if (error) return <EmptyState icon={FileText} title={pathname.startsWith('/sumber/') ? 'Info tidak tersedia' : 'Laporan tidak tersedia'}
+    action={<Button asChild variant="outline"><Link href={pathname.startsWith('/sumber/') ? '/cek' : '/laporan'}>{pathname.startsWith('/sumber/') ? 'Kembali ke cek' : 'Kembali ke daftar'}</Link></Button>}>{roomError(error, pathname.startsWith('/sumber/'))}</EmptyState>;
   if (!report) return <div className="space-y-4"><div className="h-32 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" /><div className="h-96 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" /></div>;
 
   function propose(parentId?: string, source?: Message) {
@@ -81,7 +91,7 @@ export function ReportRoom({ code, viewerId }: { code: string; viewerId?: string
 
   return (
     <div className="space-y-5">
-      <header className="st-card relative overflow-hidden p-5 sm:p-6">
+      {isSource ? <SourceHeader report={report} onExportGate={() => setGate(true)} onCorrect={() => setCorrecting(true)} /> : <header className="st-card relative overflow-hidden p-5 sm:p-6">
         <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-primary/10 blur-3xl" aria-hidden="true" />
         <div className="relative flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span className="rounded-md bg-accent px-2 py-1 font-mono font-semibold text-primary">{report.code}</span>
@@ -99,9 +109,9 @@ export function ReportRoom({ code, viewerId }: { code: string; viewerId?: string
           </div>
         </div>
         {report.hiddenReason && <p className="relative mt-3 rounded-lg bg-danger-surface p-3 text-sm">Alasan moderator: {report.hiddenReason}</p>}
-      </header>
+      </header>}
 
-      <div className="st-tabs" role="tablist" aria-label="Bagian laporan">
+      <div className="st-tabs" role="tablist" aria-label={isSource ? 'Bagian info sumber publik' : 'Bagian laporan'}>
         <SlideIndicator />
         {tabs.map(({ id, label, icon: Icon, count }) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
           <Icon className="size-4" />{label}{count !== undefined && <span className="rounded-full bg-background/60 px-1.5 text-xs tabular-nums">{count}</span>}
@@ -109,15 +119,16 @@ export function ReportRoom({ code, viewerId }: { code: string; viewerId?: string
         </button>)}
       </div>
 
-      {tab === 'ringkasan' && <Summary report={report} onOpen={setTab} />}
+      {tab === 'ringkasan' && (isSource ? <SourceSummary report={report} onOpen={setTab} /> : <Summary report={report} onOpen={setTab} />)}
       {tab === 'canvas' && <IntelCanvas report={report} viewerId={viewerId} onChanged={() => void load()} onAdd={parentId => propose(parentId)}
-        onFlag={(item: IntelItem) => setFlag({ type: 'INTEL', id: item.id, label: kindLabel(item.kind) + ': ' + item.label })} />}
+        onFlag={(item: IntelItem) => setFlag({ type: 'INTEL', id: item.id, label: kindLabel(item.kind, isSource ? SOURCE_ROOT_LABEL : undefined) + ': ' + item.label })} />}
       {tab === 'diskusi' && <Discussion report={report} messages={messages} signInHref={signInHref} onPropose={message => propose(undefined, message)}
         onFlag={message => setFlag({ type: 'MESSAGE', id: message.id, label: message.body.slice(0, 80) || 'Lampiran' })} />}
 
       {adding && <AddInfoDialog open onOpenChange={open => { if (!open) setAdding(undefined); }} code={report.code} items={report.intel}
-        parentId={adding.parentId} source={adding.source} onAdded={() => { void load(); if (tab !== 'canvas') setTab('canvas'); }} />}
+        parentId={adding.parentId} source={adding.source} accountable={isSource} onAdded={() => { void load(); if (tab !== 'canvas') setTab('canvas'); }} />}
       <FlagDialog target={flag} onClose={() => setFlag(undefined)} />
+      {report.publicSource && <CorrectionDialog item={correcting ? { id: report.publicSource.caseId } : undefined} onClose={() => setCorrecting(false)} />}
       <WithdrawDialog open={withdrawing} code={report.code} onClose={() => setWithdrawing(false)} onDone={() => router.push('/laporan-saya')} />
       <Dialog open={gate} onOpenChange={setGate} title="Butuh verifikasi penuh" description="Agar setiap informasi bisa dipertanggungjawabkan.">
         <div className="space-y-4 text-sm">
@@ -187,6 +198,79 @@ function Summary({ report, onOpen }: { report: ReportDetail; onOpen(tab: Tab): v
           </button>
         </section>
         <p className="px-1 text-xs leading-relaxed text-muted-foreground">Laporan ini berasal dari pengguna dan belum diverifikasi aparat. Pelapor menyetujui syarat dan kebijakan privasi versi {report.agreementVersion}. Pihak yang merasa dirugikan dapat mengajukan sanggahan.</p>
+      </aside>
+    </div>
+  );
+}
+
+/** Header of a public-source room: who recorded it and where it came from, never a reporter. */
+function SourceHeader({ report, onExportGate, onCorrect }: { report: ReportDetail; onExportGate(): void; onCorrect(): void }) {
+  const source = report.publicSource;
+  return (
+    <header className="st-card relative overflow-hidden p-5 sm:p-6">
+      <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-warning/10 blur-3xl" aria-hidden="true" />
+      <div className="relative flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <span className="rounded-md bg-accent px-2 py-1 font-mono font-semibold text-primary">{report.code}</span>
+        <span className="st-chip" data-tone="warning"><Globe className="size-3.5" aria-hidden="true" /> Info dari sumber publik</span>
+        {source && <span>Unggahan di grup Facebook · {formatMonth(source.postedMonth)}</span>}
+        {report.status !== 'PUBLISHED' && <span className="st-chip" data-tone="danger">Disembunyikan</span>}
+      </div>
+      <h1 className="relative mt-2 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{report.title}</h1>
+      <p className="relative mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+        Tim ScamTracker mencatat ini dari unggahan publik yang disertai bukti. Ini bukan laporan langsung dari korban di ScamTracker dan bukan putusan.
+        Tambahan informasi di canvas dan diskusi menjadi tanggung jawab pengguna yang menuliskannya.
+      </p>
+      <div className="relative mt-4 flex flex-wrap items-center gap-2">
+        <ExportButton report={report} onGate={onExportGate} />
+        {report.viewer.signedIn && report.status === 'PUBLISHED' && !report.publicSource?.sourceUrl && <Button variant="outline" onClick={onCorrect}><MessageSquareWarning className="size-4" /> Ajukan koreksi</Button>}
+        {source?.sourceUrl && <Button asChild variant="ghost"><a href={source.sourceUrl} target="_blank" rel="noopener noreferrer nofollow"><ExternalLink className="size-4" /> Unggahan sumber</a></Button>}
+      </div>
+      {report.hiddenReason && <p className="relative mt-3 rounded-lg bg-danger-surface p-3 text-sm">Alasan disembunyikan: {report.hiddenReason}</p>}
+    </header>
+  );
+}
+
+function SourceSummary({ report, onOpen }: { report: ReportDetail; onOpen(tab: Tab): void }) {
+  const root = report.intel.find(item => item.kind === 'REPORT');
+  const targets = report.intel.filter(item => item.parentId === root?.id && item.author.publicId === report.author.publicId && !item.hidden);
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="space-y-5">
+        <section className="st-card p-5">
+          <h2 className="font-semibold">Modus</h2>
+          <p className="mt-3 leading-relaxed text-[0.95rem]">{report.title}</p>
+        </section>
+        <section className="st-card p-5">
+          <h2 className="font-semibold">Bukti dari unggahan</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Tangkapan layar unggahan disimpan tim ScamTracker dan tidak ditampilkan di halaman ini karena bisa memuat data korban.
+            Tautan dan bukti ikut disertakan di dokumen PDF untuk pengguna terverifikasi, misalnya sebagai lampiran laporan ke pihak berwajib.
+          </p>
+        </section>
+      </div>
+      <aside className="space-y-5">
+        <section className="st-card p-5">
+          <h2 className="font-semibold">Nomor yang disebut di unggahan</h2>
+          <ul className="mt-3 space-y-2">{targets.map(item => {
+            const meta = kindMeta[item.kind];
+            return <li key={item.id} className="flex items-center gap-3 rounded-lg border bg-background/40 p-3">
+              <meta.icon className="size-5 shrink-0" style={{ color: meta.color }} />
+              <span className="min-w-0"><span className="block text-xs text-muted-foreground">{kindLabel(item.kind)}{item.providerLabel ? ' · ' + item.providerLabel : ''}</span>
+                <span className="block truncate font-mono font-semibold">{item.label}</span></span>
+            </li>;
+          })}</ul>
+          {!report.viewer.signedIn && <p className="mt-3 text-xs text-muted-foreground">Sebagian nomor disamarkan. Masuk untuk melihat nomor lengkap.</p>}
+        </section>
+        <section className="st-card overflow-hidden">
+          <button type="button" onClick={() => onOpen('canvas')} className="block w-full p-5 text-left hover:bg-muted/40">
+            <h2 className="flex items-center gap-2 font-semibold"><Network className="size-4 text-primary" /> Canvas Intelligence</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{report.intel.length - 1} informasi terhubung. Pengguna terverifikasi bisa menambah petunjuk yang bisa dipertanggungjawabkan.</p>
+          </button>
+          <button type="button" onClick={() => onOpen('diskusi')} className="block w-full border-t p-5 text-left hover:bg-muted/40">
+            <h2 className="flex items-center gap-2 font-semibold"><MessagesSquare className="size-4 text-primary" /> Diskusi</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{report.counts.messages} pesan. Bagikan pengalaman serupa atau petunjuk baru.</p>
+          </button>
+        </section>
       </aside>
     </div>
   );
@@ -278,3 +362,12 @@ function WithdrawDialog({ open, code, onClose, onDone }: { open: boolean; code: 
   );
 }
 
+
+/** The API speaks of reports; a public-source room says "info" instead. */
+function roomError(error: unknown, source: boolean) {
+  if (!source) return errorMessage(error);
+  const code = (error as { code?: string } | null)?.code;
+  if (code === 'REPORT_NOT_FOUND') return 'Info ini tidak ditemukan.';
+  if (code === 'REPORT_HIDDEN') return 'Info ini sedang disembunyikan tim ScamTracker.';
+  return errorMessage(error);
+}
