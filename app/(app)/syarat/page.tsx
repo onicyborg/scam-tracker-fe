@@ -5,7 +5,7 @@ export const metadata = { title: 'Syarat & Ketentuan' };
 export default function TermsPage() {
   return (
     <Page>
-      <PageHeader eyebrow="Versi 2026-12-15" title="Syarat & Ketentuan" description="Ringkasan aturan memakai ScamTracker. Dengan membuat akun atau laporan, kamu menyetujui ketentuan ini." />
+      <PageHeader eyebrow="Versi 2026-12-20" title="Syarat & Ketentuan" description="Ringkasan aturan memakai ScamTracker. Dengan membuat akun atau laporan, kamu menyetujui ketentuan ini." />
       <article className="st-card st-prose max-w-3xl p-6">
         <h2>1. Tentang ScamTracker</h2>
         <p>ScamTracker adalah platform komunitas untuk berbagi laporan penipuan digital dan mengecek tujuan transaksi. ScamTracker bukan bank, penegak hukum, atau pengadilan. Hasil pengecekan dan isi laporan bukan putusan dan bukan jaminan keamanan transaksi.</p>

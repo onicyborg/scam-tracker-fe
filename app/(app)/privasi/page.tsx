@@ -5,7 +5,7 @@ export const metadata = { title: 'Kebijakan Privasi' };
 export default function PrivacyPage() {
   return (
     <Page>
-      <PageHeader eyebrow="Versi 2026-12-15" title="Kebijakan Privasi" description="Data apa yang kami simpan, siapa yang dapat melihatnya, dan kapan dapat dibuka." />
+      <PageHeader eyebrow="Versi 2026-12-20" title="Kebijakan Privasi" description="Data apa yang kami simpan, siapa yang dapat melihatnya, dan kapan dapat dibuka." />
       <article className="st-card st-prose max-w-3xl p-6">
         <h2>Data privat (tidak pernah tampil ke publik)</h2>
         <ul><li>Email dan nomor WhatsApp, disimpan terenkripsi.</li><li>Nama lengkap, tanggal lahir, gender, dan data diri opsional, disimpan terenkripsi di brankas identitas terpisah.</li><li>Kata sandi disimpan dalam bentuk hash, bukan teks asli.</li></ul>
