@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Info, MapPin, Upload } from 'lucide-react';
 import { sileo } from 'sileo';
@@ -10,7 +11,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { api, ApiError, errorMessage, uploadAccept, uploadFile } from '@/lib/api';
 import type { District, IntelItem, Reference } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { kindLabel, kindMeta, valueLabel } from './kinds';
+import { kindLabel, kindMeta, SOURCE_ROOT_LABEL, valueLabel } from './kinds';
 import { PointPicker, type Point } from './point-map';
 import { QrInput } from '@/components/checker/qr-input';
 import '@/components/checker/checker.css';
@@ -27,13 +28,15 @@ export function DistrictPicker({ value, onChange, id, invalid }: { value: string
     placeholder="Pilih kota atau kabupaten" searchPlaceholder="Cari kota, kabupaten, atau provinsi…" empty="Wilayah tidak ditemukan." />;
 }
 
-export function itemTitle(item: IntelItem) {
-  return item.kind === 'REPORT' ? 'Laporan: ' + item.label : kindLabel(item.kind) + ': ' + (item.providerLabel ? item.providerLabel + ' ' : '') + item.label;
+export function itemTitle(item: IntelItem, rootLabel = 'Laporan') {
+  return item.kind === 'REPORT' ? rootLabel + ': ' + item.label : kindLabel(item.kind) + ': ' + (item.providerLabel ? item.providerLabel + ' ' : '') + item.label;
 }
 
-export function AddInfoDialog({ open, onOpenChange, code, items, parentId, source, onAdded }: {
+export function AddInfoDialog({ open, onOpenChange, code, items, parentId, source, accountable = false, onAdded }: {
   open: boolean; onOpenChange(open: boolean): void; code: string; items: IntelItem[]; parentId?: string;
-  source?: { messageId: string; text: string; attachmentId?: string | null }; onAdded(): void;
+  source?: { messageId: string; text: string; attachmentId?: string | null };
+  /** Public-source rooms publish additions at once, so the contributor vouches for them first. */
+  accountable?: boolean; onAdded(): void;
 }) {
   const [reference, setReference] = useState<Reference>();
   const [parent, setParent] = useState(parentId ?? '');
@@ -51,12 +54,13 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [tried, setTried] = useState(false);
   const [formError, setFormError] = useState('');
+  const [agreed, setAgreed] = useState(false);
 
   useEffect(() => { void loadReference().then(setReference).catch(() => undefined); }, []);
   useEffect(() => {
     if (!open) return;
     setParent(parentId ?? ''); setKind(''); setProvider(''); setValue(''); setDistrictCode(''); setPoint(null); setOwnerName(''); setRelation('');
-    setNote(source?.text.slice(0, 1000) ?? ''); setErrors({}); setFormError(''); setTried(false);
+    setNote(source?.text.slice(0, 1000) ?? ''); setErrors({}); setFormError(''); setTried(false); setAgreed(false);
     setAttachment(source?.attachmentId ? { id: source.attachmentId, name: 'Lampiran dari pesan' } : null);
   }, [open, parentId, source]);
 
@@ -80,6 +84,7 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
     if (!parent) local.parentId = 'Pilih informasi yang terkait.';
     if (!kind) local.kind = 'Pilih jenis informasi.';
     if (relation.trim().length < 3) local.relation = 'Jelaskan hubungannya.';
+    if (accountable && !agreed) local.agreeAccountable = 'Setujui pernyataan ini sebelum mengirim.';
     return local;
   }
   // After the first submit the local rules re-run on every change; a server error disappears once its field is edited.
@@ -97,6 +102,7 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
         parentId: parent, kind, provider: provider || null, value, districtCode: districtCode || null, relation, note: note || null,
         point: kind === 'LOCATION' ? point : null, ownerName: ['BANK', 'WALLET'].includes(kind) ? ownerName.trim() || null : null,
         sourceMessageId: source?.messageId ?? null, attachmentId: attachment?.id ?? null,
+        ...(accountable ? { agreeAccountable: true } : {}),
       } });
       sileo.success({ title: result.status === 'APPROVED' ? 'Informasi ditambahkan ke canvas' : 'Usulan terkirim', description: result.status === 'APPROVED' ? undefined : 'Pelapor atau moderator akan meninjau usulanmu.' });
       onAdded(); onOpenChange(false);
@@ -114,7 +120,7 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
           <label htmlFor="info-parent">1. Terhubung ke informasi mana?</label>
           <select id="info-parent" className="st-select" value={parent} aria-invalid={!!errors.parentId} onChange={event => { setParent(event.target.value); edited('parentId'); }}>
             <option value="">Pilih informasi induk…</option>
-            {parents.map(item => <option key={item.id} value={item.id}>{(item.status === 'PROPOSED' ? '[Usulan] ' : '') + itemTitle(item)}</option>)}
+            {parents.map(item => <option key={item.id} value={item.id}>{(item.status === 'PROPOSED' ? '[Usulan] ' : '') + itemTitle(item, accountable ? SOURCE_ROOT_LABEL : undefined)}</option>)}
           </select>
           <p className="st-hint">Contoh: nomor e-wallet yang menerima dana dari sebuah rekening dihubungkan ke rekening tersebut.</p>
           {errors.parentId && <p className="st-error">{errors.parentId}</p>}
@@ -190,6 +196,15 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
         {kind && <div className="st-field">
           <label htmlFor="info-note">Catatan atau sumber (opsional)</label>
           <textarea id="info-note" className="st-textarea" rows={3} maxLength={1000} value={note} onChange={event => setNote(event.target.value)} placeholder="Dari mana kamu mengetahui informasi ini?" />
+        </div>}
+        {accountable && kind && <div className="space-y-1.5">
+          <label className="flex cursor-pointer gap-3 rounded-lg border bg-warning-surface/60 p-3 text-sm leading-relaxed">
+            <input type="checkbox" className="mt-1 size-4 shrink-0 accent-primary" checked={agreed} aria-invalid={!!errors.agreeAccountable}
+              onChange={event => { setAgreed(event.target.checked); edited('agreeAccountable'); }} />
+            <span>Saya menyatakan informasi ini benar sepengetahuan saya dan bisa saya pertanggungjawabkan. Informasi langsung tayang tanpa ditinjau,
+              dan saya menanggung akibatnya bila keliru atau menyesatkan sesuai <Link href="/syarat#sumber-publik" target="_blank" rel="noopener" className="text-primary underline">Syarat dan Ketentuan</Link>.</span>
+          </label>
+          {errors.agreeAccountable && <p className="st-error">{errors.agreeAccountable}</p>}
         </div>}
         {formError && <p role="alert" className="st-error">{formError}</p>}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

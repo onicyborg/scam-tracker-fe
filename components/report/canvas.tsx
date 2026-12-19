@@ -15,7 +15,7 @@ import { api, errorMessage } from '@/lib/api';
 import { formatTime } from '@/lib/format';
 import type { IntelItem, ReportDetail } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { kindLabel, kindMeta, statusText } from './kinds';
+import { kindLabel, kindMeta, SOURCE_ROOT_LABEL, statusText } from './kinds';
 import { SlideIndicator } from '@/components/motion/slide-indicator';
 
 const W = 248, H = 92, GAP_X = 230, GAP_Y = 34;
@@ -38,9 +38,9 @@ function layout(items: IntelItem[]) {
   return pos;
 }
 
-type InfoData = { item: IntelItem };
+type InfoData = { item: IntelItem; rootLabel?: string };
 const InfoNode = memo(function InfoNode({ data, selected }: NodeProps<Node<InfoData>>) {
-  const { item } = data;
+  const { item, rootLabel } = data;
   const meta = kindMeta[item.kind] ?? kindMeta.NOTE;
   const Icon = meta.icon;
   const root = item.kind === 'REPORT';
@@ -50,7 +50,7 @@ const InfoNode = memo(function InfoNode({ data, selected }: NodeProps<Node<InfoD
       <Handle type="target" position={Position.Left} isConnectable={false} />
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5 text-[0.7rem] font-semibold uppercase tracking-wide" style={{ color: meta.color }}>
-          <Icon className="size-3.5 shrink-0" aria-hidden="true" />{kindLabel(item.kind)}
+          <Icon className="size-3.5 shrink-0" aria-hidden="true" />{kindLabel(item.kind, rootLabel)}
         </span>
         {item.status !== 'APPROVED' && <span className="st-chip !min-h-5 !px-1.5 !text-[0.65rem]" data-tone={item.status === 'PROPOSED' ? 'warning' : 'danger'}>{statusText[item.status]}</span>}
       </div>
@@ -96,6 +96,7 @@ function savedPositions(code: string): Record<string, { x: number; y: number }> 
 export function IntelCanvas({ report, viewerId, onAdd, onChanged, onFlag }: {
   report: ReportDetail; viewerId?: string; onAdd(parentId?: string): void; onChanged(): void; onFlag(item: IntelItem): void;
 }) {
+  const rootLabel = report.kind === 'PUBLIC_SOURCE' ? SOURCE_ROOT_LABEL : undefined;
   const [selectedId, setSelectedId] = useState<string>();
   const [showRejected, setShowRejected] = useState(false);
   const [view, setView] = useState<'canvas' | 'list'>('canvas');
@@ -132,8 +133,8 @@ export function IntelCanvas({ report, viewerId, onAdd, onChanged, onFlag }: {
       </p>}
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
         {view === 'canvas' ? (
-          <Graph code={report.code} items={visible} selectedId={selectedId} onSelect={setSelectedId} />
-        ) : <TreeList items={visible} selectedId={selectedId} onSelect={setSelectedId} />}
+          <Graph code={report.code} items={visible} selectedId={selectedId} rootLabel={rootLabel} onSelect={setSelectedId} />
+        ) : <TreeList items={visible} selectedId={selectedId} rootLabel={rootLabel} onSelect={setSelectedId} />}
         <aside className="st-card h-fit p-4" aria-live="polite">
           {selected ? <Details item={selected} report={report} viewerId={viewerId} onClose={() => setSelectedId(undefined)} onAdd={onAdd} onChanged={onChanged} onFlag={onFlag} onView={() => setViewing(selected.id)} />
             : <Legend />}
@@ -157,7 +158,7 @@ export function IntelCanvas({ report, viewerId, onAdd, onChanged, onFlag }: {
  * The React Flow view in its own memoised component: dragging updates only this subtree, not the toolbar or detail panel.
  * Edge highlight effects pause while a box is being dragged so each frame stays cheap.
  */
-const Graph = memo(function Graph({ code, items, selectedId, onSelect }: { code: string; items: IntelItem[]; selectedId?: string; onSelect(id?: string): void }) {
+const Graph = memo(function Graph({ code, items, selectedId, rootLabel, onSelect }: { code: string; items: IntelItem[]; selectedId?: string; rootLabel?: string; onSelect(id?: string): void }) {
   const reduced = usePrefersReducedMotion();
   const [hoveredId, setHoveredId] = useState<string>();
   const [dragging, setDragging] = useState(false);
@@ -170,12 +171,12 @@ const Graph = memo(function Graph({ code, items, selectedId, onSelect }: { code:
     setNodes(current => {
       const known = new Map(current.map(node => [node.id, node]));
       return items.map(item => ({
-        id: item.id, type: 'info', data: { item }, connectable: false, selected: item.id === selectedId,
+        id: item.id, type: 'info', data: { item, rootLabel }, connectable: false, selected: item.id === selectedId,
         position: known.get(item.id)?.position ?? saved[item.id] ?? pos.get(item.id) ?? { x: 0, y: 0 },
-        ariaLabel: kindLabel(item.kind) + ' ' + item.label,
+        ariaLabel: kindLabel(item.kind, rootLabel) + ' ' + item.label,
       }));
     });
-  }, [items, code, setNodes, selectedId]);
+  }, [items, code, setNodes, selectedId, rootLabel]);
 
   const activeId = dragging ? undefined : hoveredId ?? selectedId;
   const edges = useMemo<Edge<FlowData>[]>(() => items.filter(item => item.parentId).map(item => {
@@ -235,7 +236,7 @@ function Legend() {
   </div>;
 }
 
-function TreeList({ items, selectedId, onSelect }: { items: IntelItem[]; selectedId?: string; onSelect(id: string): void }) {
+function TreeList({ items, selectedId, rootLabel, onSelect }: { items: IntelItem[]; selectedId?: string; rootLabel?: string; onSelect(id: string): void }) {
   const children = new Map<string | null, IntelItem[]>();
   for (const item of items) children.set(item.parentId, [...(children.get(item.parentId) ?? []), item]);
   const render = (parent: string | null, depth: number): React.ReactNode => {
@@ -246,7 +247,7 @@ function TreeList({ items, selectedId, onSelect }: { items: IntelItem[]; selecte
       return <li key={item.id} className="py-1">
         <button type="button" onClick={() => onSelect(item.id)} aria-pressed={selectedId === item.id}
           className={cn('w-full rounded-lg border px-3 py-2 text-left hover:border-primary/60', selectedId === item.id && 'border-primary bg-accent/40', item.status === 'PROPOSED' && 'border-dashed border-warning/60')}>
-          <span className="flex flex-wrap items-center gap-2 text-xs" style={{ color: meta.color }}><meta.icon className="size-3.5" />{kindLabel(item.kind)}
+          <span className="flex flex-wrap items-center gap-2 text-xs" style={{ color: meta.color }}><meta.icon className="size-3.5" />{kindLabel(item.kind, rootLabel)}
             {item.status !== 'APPROVED' && <span className="st-chip !min-h-5" data-tone={item.status === 'PROPOSED' ? 'warning' : 'danger'}>{statusText[item.status]}</span>}</span>
           <span className="mt-0.5 block font-medium">{item.providerLabel ? item.providerLabel + ' · ' : ''}{item.label}</span>
           {item.relation && <span className="block text-xs text-muted-foreground">↳ {item.relation}</span>}
@@ -277,7 +278,7 @@ function Details({ item, report, viewerId, onClose, onAdd, onChanged, onFlag, on
   return (
     <div className="space-y-4 text-sm">
       <div className="flex items-start justify-between gap-2">
-        <span className="flex items-center gap-2 font-semibold" style={{ color: meta.color }}><meta.icon className="size-4" />{kindLabel(item.kind)}</span>
+        <span className="flex items-center gap-2 font-semibold" style={{ color: meta.color }}><meta.icon className="size-4" />{kindLabel(item.kind, report.kind === 'PUBLIC_SOURCE' ? SOURCE_ROOT_LABEL : undefined)}</span>
         <button type="button" onClick={onClose} className="grid size-8 place-items-center rounded-md hover:bg-muted" aria-label="Tutup detail"><X className="size-4" /></button>
       </div>
       <div>
@@ -288,7 +289,7 @@ function Details({ item, report, viewerId, onClose, onAdd, onChanged, onFlag, on
       </div>
       {parent && <div className="rounded-lg border bg-background/50 p-3">
         <p className="text-xs text-muted-foreground">Terhubung ke</p>
-        <p className="font-medium">{kindLabel(parent.kind)}: {parent.label}</p>
+        <p className="font-medium">{kindLabel(parent.kind, report.kind === 'PUBLIC_SOURCE' ? SOURCE_ROOT_LABEL : undefined)}: {parent.label}</p>
         {item.relation && <p className="mt-1 text-muted-foreground">↳ {item.relation}</p>}
       </div>}
       {item.kind !== 'REPORT' && <KindDetails item={item} signedIn={report.viewer.signedIn} onView={onView} />}
@@ -308,7 +309,7 @@ function Details({ item, report, viewerId, onClose, onAdd, onChanged, onFlag, on
       </form>}
       <div className="flex flex-wrap gap-2 border-t pt-3">
         {item.status !== 'REJECTED' && !item.hidden && <Button size="sm" variant="outline" onClick={() => onAdd(item.id)}><Plus className="size-4" /> Tambah informasi terkait</Button>}
-        {item.status === 'PROPOSED' && mine && <RetractButton item={item} onChanged={onChanged} />}
+        {mine && (item.status === 'PROPOSED' || (report.kind === 'PUBLIC_SOURCE' && item.status === 'APPROVED')) && <RetractButton item={item} onChanged={onChanged} />}
         {item.kind !== 'REPORT' && report.viewer.signedIn && <Button size="sm" variant="ghost" onClick={() => onFlag(item)}><Flag className="size-4" /> Laporkan</Button>}
       </div>
     </div>
@@ -317,10 +318,12 @@ function Details({ item, report, viewerId, onClose, onAdd, onChanged, onFlag, on
 
 function RetractButton({ item, onChanged }: { item: IntelItem; onChanged(): void }) {
   const [busy, setBusy] = useState(false);
-  return <Button size="sm" variant="ghost" disabled={busy} title="Hanya untuk usulan milikmu" onClick={async () => {
+  const live = item.status === 'APPROVED';
+  return <Button size="sm" variant="ghost" disabled={busy} title={live ? 'Hanya untuk informasi milikmu' : 'Hanya untuk usulan milikmu'} onClick={async () => {
+    if (live && !window.confirm('Tarik informasi ini dari canvas? Informasi akan dihapus untuk semua orang.')) return;
     setBusy(true);
-    try { await api('/intel/' + item.id, { method: 'DELETE' }); sileo.success({ title: 'Usulan ditarik' }); onChanged(); }
+    try { await api('/intel/' + item.id, { method: 'DELETE' }); sileo.success({ title: live ? 'Informasi ditarik' : 'Usulan ditarik' }); onChanged(); }
     catch (cause) { sileo.error({ title: 'Belum berhasil', description: errorMessage(cause) }); }
     finally { setBusy(false); }
-  }}><Trash2 className="size-4" /> Tarik usulan</Button>;
+  }}><Trash2 className="size-4" /> {live ? 'Tarik informasi' : 'Tarik usulan'}</Button>;
 }
