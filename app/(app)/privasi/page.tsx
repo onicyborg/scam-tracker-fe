@@ -1,6 +1,6 @@
 import { Page, PageHeader } from '@/components/app/shell';
 
-export const metadata = { title: 'Kebijakan Privasi · ScamTracker' };
+export const metadata = { title: 'Kebijakan Privasi' };
 
 export default function PrivacyPage() {
   return (

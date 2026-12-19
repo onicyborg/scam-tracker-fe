@@ -85,7 +85,7 @@ export function CorrectionDialog({ item, onClose }: { item?: { id: string }; onC
           <div className="st-field">
             <label htmlFor="correction-reason">Penjelasan</label>
             <textarea id="correction-reason" className="st-textarea" required minLength={20} maxLength={2000} value={reason} onChange={e => setReason(e.target.value)}
-              placeholder="Contoh: rekening ini milik saya, dan transaksinya sudah selesai baik-baik dengan pelapor." />
+              placeholder="Contoh: rekening ini milik saya dan tidak terkait unggahan tersebut, atau masalahnya sudah selesai baik-baik." />
           </div>
           {error && <p role="alert" className="st-error">{error}</p>}
           <Button type="submit" className="w-full" disabled={pending || reason.trim().length < 20}>{pending ? 'Mengirim…' : 'Kirim permintaan koreksi'}</Button>

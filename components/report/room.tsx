@@ -75,7 +75,7 @@ export function ReportRoom({ code, viewerId }: { code: string; viewerId?: string
   const signInHref = '/masuk';
 
   if (error) return <EmptyState icon={FileText} title={pathname.startsWith('/sumber/') ? 'Info tidak tersedia' : 'Laporan tidak tersedia'}
-    action={<Button asChild variant="outline"><Link href={pathname.startsWith('/sumber/') ? '/cek' : '/laporan'}>{pathname.startsWith('/sumber/') ? 'Kembali ke cek' : 'Kembali ke daftar'}</Link></Button>}>{errorMessage(error)}</EmptyState>;
+    action={<Button asChild variant="outline"><Link href={pathname.startsWith('/sumber/') ? '/cek' : '/laporan'}>{pathname.startsWith('/sumber/') ? 'Kembali ke cek' : 'Kembali ke daftar'}</Link></Button>}>{roomError(error, pathname.startsWith('/sumber/'))}</EmptyState>;
   if (!report) return <div className="space-y-4"><div className="h-32 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" /><div className="h-96 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" /></div>;
 
   function propose(parentId?: string, source?: Message) {
@@ -222,7 +222,7 @@ function SourceHeader({ report, onExportGate, onCorrect }: { report: ReportDetai
       </p>
       <div className="relative mt-4 flex flex-wrap items-center gap-2">
         <ExportButton report={report} onGate={onExportGate} />
-        {report.viewer.signedIn && report.status === 'PUBLISHED' && <Button variant="outline" onClick={onCorrect}><MessageSquareWarning className="size-4" /> Ajukan koreksi</Button>}
+        {report.viewer.signedIn && report.status === 'PUBLISHED' && !report.publicSource?.sourceUrl && <Button variant="outline" onClick={onCorrect}><MessageSquareWarning className="size-4" /> Ajukan koreksi</Button>}
         {source?.sourceUrl && <Button asChild variant="ghost"><a href={source.sourceUrl} target="_blank" rel="noopener noreferrer nofollow"><ExternalLink className="size-4" /> Unggahan sumber</a></Button>}
       </div>
       {report.hiddenReason && <p className="relative mt-3 rounded-lg bg-danger-surface p-3 text-sm">Alasan disembunyikan: {report.hiddenReason}</p>}
@@ -362,3 +362,12 @@ function WithdrawDialog({ open, code, onClose, onDone }: { open: boolean; code: 
   );
 }
 
+
+/** The API speaks of reports; a public-source room says "info" instead. */
+function roomError(error: unknown, source: boolean) {
+  if (!source) return errorMessage(error);
+  const code = (error as { code?: string } | null)?.code;
+  if (code === 'REPORT_NOT_FOUND') return 'Info ini tidak ditemukan.';
+  if (code === 'REPORT_HIDDEN') return 'Info ini sedang disembunyikan tim ScamTracker.';
+  return errorMessage(error);
+}

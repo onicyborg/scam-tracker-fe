@@ -29,8 +29,8 @@ export function KindDetails({ item, signedIn, onView }: { item: IntelItem; signe
       <Row label={item.kind === 'BANK' ? 'Bank' : 'E-wallet'}>{item.providerLabel ?? '-'}</Row>
       <Row label="Nomor"><span className="font-mono">{item.label}</span></Row>
       <Row label="Nama penerima">{item.details?.ownerName ? <><span className="font-medium">{item.details.ownerName}</span>
-        <span className="block text-xs text-muted-foreground">Menurut pelapor, sesuai bukti transfer. Belum dicocokkan dengan {item.kind === 'BANK' ? 'bank' : 'penyedia'}.</span></>
-        : <span className="text-muted-foreground">Tidak dicantumkan pelapor</span>}</Row>
+        <span className="block text-xs text-muted-foreground">Menurut penulis informasi ini, sesuai bukti transfer. Belum dicocokkan dengan {item.kind === 'BANK' ? 'bank' : 'penyedia'}.</span></>
+        : <span className="text-muted-foreground">Tidak dicantumkan</span>}</Row>
     </dl>}
 
     {item.kind === 'QRIS' && <>

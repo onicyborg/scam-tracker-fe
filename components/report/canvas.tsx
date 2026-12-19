@@ -309,7 +309,7 @@ function Details({ item, report, viewerId, onClose, onAdd, onChanged, onFlag, on
       </form>}
       <div className="flex flex-wrap gap-2 border-t pt-3">
         {item.status !== 'REJECTED' && !item.hidden && <Button size="sm" variant="outline" onClick={() => onAdd(item.id)}><Plus className="size-4" /> Tambah informasi terkait</Button>}
-        {item.status === 'PROPOSED' && mine && <RetractButton item={item} onChanged={onChanged} />}
+        {mine && (item.status === 'PROPOSED' || (report.kind === 'PUBLIC_SOURCE' && item.status === 'APPROVED')) && <RetractButton item={item} onChanged={onChanged} />}
         {item.kind !== 'REPORT' && report.viewer.signedIn && <Button size="sm" variant="ghost" onClick={() => onFlag(item)}><Flag className="size-4" /> Laporkan</Button>}
       </div>
     </div>
@@ -318,10 +318,12 @@ function Details({ item, report, viewerId, onClose, onAdd, onChanged, onFlag, on
 
 function RetractButton({ item, onChanged }: { item: IntelItem; onChanged(): void }) {
   const [busy, setBusy] = useState(false);
-  return <Button size="sm" variant="ghost" disabled={busy} title="Hanya untuk usulan milikmu" onClick={async () => {
+  const live = item.status === 'APPROVED';
+  return <Button size="sm" variant="ghost" disabled={busy} title={live ? 'Hanya untuk informasi milikmu' : 'Hanya untuk usulan milikmu'} onClick={async () => {
+    if (live && !window.confirm('Tarik informasi ini dari canvas? Informasi akan dihapus untuk semua orang.')) return;
     setBusy(true);
-    try { await api('/intel/' + item.id, { method: 'DELETE' }); sileo.success({ title: 'Usulan ditarik' }); onChanged(); }
+    try { await api('/intel/' + item.id, { method: 'DELETE' }); sileo.success({ title: live ? 'Informasi ditarik' : 'Usulan ditarik' }); onChanged(); }
     catch (cause) { sileo.error({ title: 'Belum berhasil', description: errorMessage(cause) }); }
     finally { setBusy(false); }
-  }}><Trash2 className="size-4" /> Tarik usulan</Button>;
+  }}><Trash2 className="size-4" /> {live ? 'Tarik informasi' : 'Tarik usulan'}</Button>;
 }

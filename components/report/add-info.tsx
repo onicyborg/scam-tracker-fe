@@ -202,7 +202,7 @@ export function AddInfoDialog({ open, onOpenChange, code, items, parentId, sourc
             <input type="checkbox" className="mt-1 size-4 shrink-0 accent-primary" checked={agreed} aria-invalid={!!errors.agreeAccountable}
               onChange={event => { setAgreed(event.target.checked); edited('agreeAccountable'); }} />
             <span>Saya menyatakan informasi ini benar sepengetahuan saya dan bisa saya pertanggungjawabkan. Informasi langsung tayang tanpa ditinjau,
-              dan saya menanggung akibatnya bila keliru atau menyesatkan sesuai <Link href="/syarat" target="_blank" className="text-primary underline">Syarat dan Ketentuan</Link>.</span>
+              dan saya menanggung akibatnya bila keliru atau menyesatkan sesuai <Link href="/syarat#sumber-publik" target="_blank" rel="noopener" className="text-primary underline">Syarat dan Ketentuan</Link>.</span>
           </label>
           {errors.agreeAccountable && <p className="st-error">{errors.agreeAccountable}</p>}
         </div>}

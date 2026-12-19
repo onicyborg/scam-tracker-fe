@@ -5,7 +5,7 @@ import { ReportRoom } from '@/components/report/room';
 import { getMe } from '@/lib/session';
 
 // Public-source rooms name numbers of people who never reported here: keep them out of search engines.
-export const metadata: Metadata = { title: 'Info dari sumber publik · ScamTracker', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'Info dari sumber publik', robots: { index: false, follow: false } };
 
 export default async function SourceRoomPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;

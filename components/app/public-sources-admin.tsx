@@ -29,7 +29,7 @@ export function PublicSourcesAdmin() {
   return <div className="space-y-4">
     <p className="st-card p-4 text-sm leading-relaxed text-muted-foreground">
       Hanya masukkan unggahan yang disertai bukti jelas, misalnya bukti transfer yang memuat nomor tujuan. Yang tampil ke publik hanya nomornya, bulan unggahan,
-      dan modus singkat. Tautan, catatan, dan berkas bukti hanya bisa dibuka Super Admin. Jangan menulis nama korban atau memakai foto orang.
+      dan modus singkat. Di halaman, tautan, catatan, dan berkas bukti hanya bisa dibuka Super Admin; tautan dan berkas bukti ikut masuk dokumen PDF yang bisa diunduh pengguna terverifikasi. Jangan menulis nama korban atau memakai foto orang.
     </p>
     <div className="flex gap-2">
       <Button size="sm" variant={view === 'cases' ? 'default' : 'outline'} onClick={() => setView('cases')}>Daftar kasus</Button>
