@@ -1,7 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
-import { ExternalLink, Eye, EyeOff, FilePlus2, Paperclip, Plus, Search, Trash2, X } from 'lucide-react';
+import { ExternalLink, Eye, EyeOff, FilePlus2, MessagesSquare, Paperclip, Plus, Search, Trash2, X } from 'lucide-react';
 import { sileo } from 'sileo';
 import { loadReference } from '@/components/app/checker';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,7 @@ type Target = { type: 'BANK' | 'WALLET' | 'PHONE'; provider: string | null; prov
 type CaseRow = { id: string; postedMonth: string; modus: string; status: 'ACTIVE' | 'HIDDEN'; reviewDue: boolean; targets: Target[]; openCorrections: number; createdAt: string };
 type Correction = { id: string; reason: string; status: string; resolution: string | null; createdAt: string; reporter: Persona };
 type CaseDetail = Omit<CaseRow, 'reviewDue' | 'openCorrections'> & {
-  sourceUrl: string; note: string | null; hiddenReason: string | null; reviewAt: string; createdBy: Persona;
+  sourceUrl: string; note: string | null; hiddenReason: string | null; reviewAt: string; createdBy: Persona; roomCode?: string | null;
   evidence: { id: string; name: string; mime: string; size?: number }[]; corrections: Correction[];
 };
 type CorrectionRow = Correction & { case: { id: string; modus: string; status: string; postedMonth: string; targets: Target[] } };
@@ -196,8 +197,12 @@ function CaseDialog({ id, onClose, onChanged }: { id?: string; onClose(): void; 
       </div>
       <p className="text-base font-semibold">{data.modus}</p>
       <div className="flex flex-wrap gap-1.5">{data.targets.map(t => <span key={t.type + t.identifier} className="st-chip font-mono">{targetText(t)}</span>)}</div>
-      <a href={data.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 text-primary underline">
-        Buka unggahan sumber <ExternalLink className="size-3.5" aria-hidden="true" /></a>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        <a href={data.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 text-primary underline">
+          Buka unggahan sumber <ExternalLink className="size-3.5" aria-hidden="true" /></a>
+        {data.roomCode && <Link href={'/sumber/' + data.roomCode} className="inline-flex items-center gap-1.5 text-primary underline">
+          Buka diskusi & canvas <MessagesSquare className="size-3.5" aria-hidden="true" /></Link>}
+      </div>
       {data.note && <p className="rounded-lg bg-muted p-3 text-muted-foreground">{data.note}</p>}
       {data.hiddenReason && <p className="text-muted-foreground">Alasan disembunyikan: {data.hiddenReason}</p>}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{data.evidence.map(file => file.mime.startsWith('image/')

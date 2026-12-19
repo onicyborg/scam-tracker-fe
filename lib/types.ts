@@ -46,6 +46,9 @@ export type SitePreview = {
 };
 
 export type ReportDetail = ReportSummary & {
+  /** PUBLIC_SOURCE: the discussion and canvas room of a public-source case, not a report. Older API versions omit it. */
+  kind?: 'REPORT' | 'PUBLIC_SOURCE';
+  publicSource?: { caseId: string; source: PublicSource['source']; postedMonth: string; sourceUrl: string | null } | null;
   id: string; story: string; incidentDate: string | null; lossAmount: number | null; hiddenReason: string | null; agreementVersion: string; updatedAt: string;
   evidence: { id: string; name: string; mime: string; size: number; sha256: string | null }[];
   intel: IntelItem[];
@@ -67,6 +70,6 @@ export type CheckResult = {
   publicSources?: PublicSource[];
 };
 
-export type PublicSource = { id: string; source: 'FACEBOOK_GROUP'; postedMonth: string; modus: string };
+export type PublicSource = { id: string; code?: string | null; source: 'FACEBOOK_GROUP'; postedMonth: string; modus: string };
 
 export type Notification = { id: string; type: string; title: string; body: string; reportCode: string | null; read: boolean; createdAt: string };
