@@ -1,11 +1,13 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
-import { ExternalLink, Eye, EyeOff, FilePlus2, Paperclip, Plus, Search, Trash2, X } from 'lucide-react';
+import { ExternalLink, Eye, EyeOff, FilePlus2, MessagesSquare, Paperclip, Plus, Search, Trash2, X } from 'lucide-react';
 import { sileo } from 'sileo';
 import { loadReference } from '@/components/app/checker';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
+import { Lightbox, isMedia, type MediaFile } from '@/components/ui/lightbox';
 import { ApiError, api, errorMessage, fileUrl, uploadAccept, uploadFile, useApi } from '@/lib/api';
 import { formatMonth, formatTime, relative } from '@/lib/format';
 import type { Persona, Reference } from '@/lib/types';
@@ -14,8 +16,8 @@ type Target = { type: 'BANK' | 'WALLET' | 'PHONE'; provider: string | null; prov
 type CaseRow = { id: string; postedMonth: string; modus: string; status: 'ACTIVE' | 'HIDDEN'; reviewDue: boolean; targets: Target[]; openCorrections: number; createdAt: string };
 type Correction = { id: string; reason: string; status: string; resolution: string | null; createdAt: string; reporter: Persona };
 type CaseDetail = Omit<CaseRow, 'reviewDue' | 'openCorrections'> & {
-  sourceUrl: string; note: string | null; hiddenReason: string | null; reviewAt: string; createdBy: Persona;
-  evidence: { id: string; name: string; mime: string }[]; corrections: Correction[];
+  sourceUrl: string; note: string | null; hiddenReason: string | null; reviewAt: string; createdBy: Persona; roomCode?: string | null;
+  evidence: { id: string; name: string; mime: string; size?: number }[]; corrections: Correction[];
 };
 type CorrectionRow = Correction & { case: { id: string; modus: string; status: string; postedMonth: string; targets: Target[] } };
 
@@ -27,7 +29,7 @@ export function PublicSourcesAdmin() {
   return <div className="space-y-4">
     <p className="st-card p-4 text-sm leading-relaxed text-muted-foreground">
       Hanya masukkan unggahan yang disertai bukti jelas, misalnya bukti transfer yang memuat nomor tujuan. Yang tampil ke publik hanya nomornya, bulan unggahan,
-      dan modus singkat. Tautan, catatan, dan berkas bukti hanya bisa dibuka Super Admin. Jangan menulis nama korban atau memakai foto orang.
+      dan modus singkat. Di halaman, tautan, catatan, dan berkas bukti hanya bisa dibuka Super Admin; tautan dan berkas bukti ikut masuk dokumen PDF yang bisa diunduh pengguna terverifikasi. Jangan menulis nama korban atau memakai foto orang.
     </p>
     <div className="flex gap-2">
       <Button size="sm" variant={view === 'cases' ? 'default' : 'outline'} onClick={() => setView('cases')}>Daftar kasus</Button>
@@ -175,6 +177,8 @@ function CaseDialog({ id, onClose, onChanged }: { id?: string; onClose(): void; 
   const { data, error, setData } = useApi<CaseDetail>(id ? '/admin/public-sources/' + id : null);
   const [reason, setReason] = useState('');
   const [pending, setPending] = useState(false);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const media: MediaFile[] = (data?.evidence ?? []).map(file => ({ ...file, size: file.size ?? 0 })).filter(isMedia);
   async function toggle() {
     if (!data) return;
     setPending(true);
@@ -184,7 +188,7 @@ function CaseDialog({ id, onClose, onChanged }: { id?: string; onClose(): void; 
       setReason(''); onChanged();
     } catch (cause) { sileo.error({ title: 'Gagal', description: errorMessage(cause) }); } finally { setPending(false); }
   }
-  return <Dialog open={!!id} onOpenChange={value => { if (!value) { setReason(''); onClose(); } }} wide title="Detail kasus sumber publik">
+  return <Dialog open={!!id} onOpenChange={value => { if (!value) { setReason(''); setViewing(null); onClose(); } }} wide title="Detail kasus sumber publik">
     {error ? <p role="alert" className="text-sm text-destructive">{errorMessage(error)}</p> : null}
     {!data || data.id !== id ? <div className="h-40 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" /> : <div className="space-y-4 text-sm">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -193,14 +197,19 @@ function CaseDialog({ id, onClose, onChanged }: { id?: string; onClose(): void; 
       </div>
       <p className="text-base font-semibold">{data.modus}</p>
       <div className="flex flex-wrap gap-1.5">{data.targets.map(t => <span key={t.type + t.identifier} className="st-chip font-mono">{targetText(t)}</span>)}</div>
-      <a href={data.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 text-primary underline">
-        Buka unggahan sumber <ExternalLink className="size-3.5" aria-hidden="true" /></a>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        <a href={data.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 text-primary underline">
+          Buka unggahan sumber <ExternalLink className="size-3.5" aria-hidden="true" /></a>
+        {data.roomCode && <Link href={'/sumber/' + data.roomCode} className="inline-flex items-center gap-1.5 text-primary underline">
+          Buka diskusi & canvas <MessagesSquare className="size-3.5" aria-hidden="true" /></Link>}
+      </div>
       {data.note && <p className="rounded-lg bg-muted p-3 text-muted-foreground">{data.note}</p>}
       {data.hiddenReason && <p className="text-muted-foreground">Alasan disembunyikan: {data.hiddenReason}</p>}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{data.evidence.map(file => file.mime.startsWith('image/')
-        ? <a key={file.id} href={fileUrl(file.id)} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-lg border">
+        ? <button key={file.id} type="button" onClick={() => setViewing(media.findIndex(m => m.id === file.id))} aria-label={'Perbesar bukti: ' + file.name}
+          className="block cursor-zoom-in overflow-hidden rounded-lg border transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-primary">
           {/* eslint-disable-next-line @next/next/no-img-element -- private file streamed by the API */}
-          <img src={fileUrl(file.id, { thumb: true })} alt={'Bukti: ' + file.name} className="aspect-[4/3] w-full object-cover" /></a>
+          <img src={fileUrl(file.id, { thumb: true })} alt="" className="aspect-[4/3] w-full object-cover" /></button>
         : <a key={file.id} href={fileUrl(file.id, { download: true })} className="flex items-center gap-2 rounded-lg border p-3"><Paperclip className="size-4" />{file.name}</a>)}</div>
       {data.corrections.length > 0 && <section><h3 className="font-semibold">Permintaan koreksi</h3>
         <ul className="mt-2 space-y-2">{data.corrections.map(c => <li key={c.id} className="rounded-lg border p-3">
@@ -213,6 +222,7 @@ function CaseDialog({ id, onClose, onChanged }: { id?: string; onClose(): void; 
         <Button variant={data.status === 'ACTIVE' ? 'destructive' : 'default'} disabled={pending || reason.trim().length < 5} onClick={() => void toggle()}>
           {data.status === 'ACTIVE' ? <><EyeOff className="size-4" /> Sembunyikan</> : <><Eye className="size-4" /> Tayangkan lagi</>}</Button>
       </div>
+      <Lightbox files={media} index={viewing} onIndexChange={setViewing} onClose={() => setViewing(null)} />
     </div>}
   </Dialog>;
 }

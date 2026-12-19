@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
-import { Info, MessageSquareWarning } from 'lucide-react';
+import { Info, MessageSquareWarning, MessagesSquare } from 'lucide-react';
 import { sileo } from 'sileo';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -33,14 +33,17 @@ export function PublicSources({ items }: { items: PublicSource[] }) {
       </div>
       <ul className="divide-y border-t bg-background/40">
         {items.map(item => (
-          <li key={item.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <li key={item.id} className="flex flex-col gap-3 p-4">
             <div className="min-w-0 text-sm">
               <p className="text-xs text-muted-foreground">Unggahan di {sourceLabel[item.source]} · {formatMonth(item.postedMonth)}</p>
               <p className="mt-0.5 font-medium">{item.modus}</p>
             </div>
-            <Button size="sm" variant="outline" className="shrink-0" onClick={() => setActive(item)}>
-              <MessageSquareWarning className="size-4" /> Ajukan koreksi
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {item.code && <Button asChild size="sm"><Link href={'/sumber/' + item.code}><MessagesSquare className="size-4" /> Diskusi & canvas</Link></Button>}
+              <Button size="sm" variant="outline" onClick={() => setActive(item)}>
+                <MessageSquareWarning className="size-4" /> Ajukan koreksi
+              </Button>
+            </div>
           </li>
         ))}
       </ul>
@@ -49,7 +52,8 @@ export function PublicSources({ items }: { items: PublicSource[] }) {
   );
 }
 
-function CorrectionDialog({ item, onClose }: { item?: PublicSource; onClose(): void }) {
+/** Asks the team to review a case; `item` is the case (its id), from the checker or from its room. */
+export function CorrectionDialog({ item, onClose }: { item?: { id: string }; onClose(): void }) {
   const [reason, setReason] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -81,7 +85,7 @@ function CorrectionDialog({ item, onClose }: { item?: PublicSource; onClose(): v
           <div className="st-field">
             <label htmlFor="correction-reason">Penjelasan</label>
             <textarea id="correction-reason" className="st-textarea" required minLength={20} maxLength={2000} value={reason} onChange={e => setReason(e.target.value)}
-              placeholder="Contoh: rekening ini milik saya, dan transaksinya sudah selesai baik-baik dengan pelapor." />
+              placeholder="Contoh: rekening ini milik saya dan tidak terkait unggahan tersebut, atau masalahnya sudah selesai baik-baik." />
           </div>
           {error && <p role="alert" className="st-error">{error}</p>}
           <Button type="submit" className="w-full" disabled={pending || reason.trim().length < 20}>{pending ? 'Mengirim…' : 'Kirim permintaan koreksi'}</Button>
