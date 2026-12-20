@@ -229,3 +229,7 @@ html, body { overflow-x: clip; }
   .st-slide { transition: none; }
   .st-progress[data-state=loading] { transition: none; }
 }
+/* Lightbox image: zoom steps ease, but a drag follows the pointer with no transition; the layer is only promoted while dragging so the zoomed image re-rasterizes sharp afterwards. */
+.st-lightbox-image { transition: transform 150ms ease-out; }
+.st-lightbox-image[data-dragging] { transition: none; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .st-lightbox-image { transition: none; } }
