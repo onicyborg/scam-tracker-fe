@@ -8,6 +8,7 @@ import { loadReference } from '@/components/app/checker';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Lightbox, isMedia, type MediaFile } from '@/components/ui/lightbox';
+import { Pagination, usePaging, type Paged } from '@/components/ui/pagination';
 import { ApiError, api, errorMessage, fileUrl, uploadAccept, uploadFile, useApi } from '@/lib/api';
 import { formatMonth, formatTime, relative } from '@/lib/format';
 import type { Persona, Reference } from '@/lib/types';
@@ -43,21 +44,27 @@ function Cases() {
   const [status, setStatus] = useState('ACTIVE');
   const [query, setQuery] = useState('');
   const [q, setQ] = useState('');
-  const { data, error, reload } = useApi<{ items: CaseRow[] }>(`/admin/public-sources?status=${status}${q ? '&q=' + encodeURIComponent(q) : ''}`);
+  const [kind, setKind] = useState('');
+  const paging = usePaging([status, q, kind].join('|'));
+  const { data, error, reload } = useApi<Paged<CaseRow>>(`/admin/public-sources?status=${status}${q ? '&q=' + encodeURIComponent(q) : ''}${kind ? '&kind=' + kind : ''}&${paging.query}`);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<string>();
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center gap-2">
       {[['ACTIVE', 'Tayang'], ['REVIEW_DUE', 'Perlu ditinjau ulang'], ['HIDDEN', 'Disembunyikan']].map(([value, label]) =>
         <Button key={value} size="sm" variant={status === value ? 'secondary' : 'ghost'} onClick={() => setStatus(value)}>{label}</Button>)}
-      <form className="relative ml-auto" onSubmit={e => { e.preventDefault(); setQ(query.trim()); }}>
+      <select aria-label="Filter jenis nomor" className="st-select !min-h-9 !h-9 !py-0 !w-40 ml-auto text-sm" value={kind} onChange={e => setKind(e.target.value)}>
+        <option value="">Semua jenis</option><option value="BANK">Rekening bank</option><option value="WALLET">E-wallet</option><option value="PHONE">Nomor HP</option>
+      </select>
+      <form className="relative" onSubmit={e => { e.preventDefault(); setQ(query.trim()); }}>
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <input aria-label="Cari nomor" className="st-input !h-9 !pl-9 w-52" placeholder="Cari nomor" inputMode="numeric" value={query} onChange={e => setQuery(e.target.value)} />
       </form>
       <Button size="sm" onClick={() => setAdding(true)}><Plus className="size-4" /> Tambah kasus</Button>
     </div>
+    <div id={paging.anchorId} className="scroll-mt-4" />
     {error ? <p role="alert" className="text-sm text-destructive">{errorMessage(error)}</p> : null}
-    {data && !data.items.length && <p className="st-card p-6 text-center text-sm text-muted-foreground">Belum ada kasus pada status ini.</p>}
+    {data && !data.items.length && <p className="st-card p-6 text-center text-sm text-muted-foreground">{q || kind ? 'Tidak ada kasus yang cocok dengan filter.' : 'Belum ada kasus pada status ini.'}</p>}
     <ul className="space-y-3">{data?.items.map(row => <li key={row.id}>
       <button type="button" onClick={() => setOpen(row.id)} className="st-card block w-full p-4 text-left transition-colors hover:border-primary/50 motion-reduce:transition-none">
         <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -69,6 +76,7 @@ function Cases() {
         <span className="mt-2 flex flex-wrap gap-1.5">{row.targets.map(t => <span key={t.type + t.identifier} className="st-chip font-mono">{targetText(t)}</span>)}</span>
       </button>
     </li>)}</ul>
+    {data && <Pagination label="kasus" page={paging.page} pageSize={paging.pageSize} total={data.total} onPage={paging.setPage} onPageSize={paging.setPageSize} />}
     <AddCaseDialog open={adding} onClose={() => setAdding(false)} onDone={() => { setAdding(false); void reload(); }} />
     <CaseDialog id={open} onClose={() => setOpen(undefined)} onChanged={() => void reload()} />
   </div>;
@@ -229,7 +237,8 @@ function CaseDialog({ id, onClose, onChanged }: { id?: string; onClose(): void; 
 
 function Corrections() {
   const [status, setStatus] = useState('OPEN');
-  const { data, error, reload } = useApi<{ items: CorrectionRow[] }>('/admin/public-sources/corrections?status=' + status);
+  const paging = usePaging(status);
+  const { data, error, reload } = useApi<Paged<CorrectionRow>>(`/admin/public-sources/corrections?status=${status}&${paging.query}`);
   const [active, setActive] = useState<CorrectionRow>();
   const [resolution, setResolution] = useState('');
   const [pending, setPending] = useState(false);
@@ -246,6 +255,7 @@ function Corrections() {
     <div className="flex gap-2">{[['OPEN', 'Terbuka'], ['RESOLVED', 'Diterima'], ['DISMISSED', 'Ditolak']].map(([value, label]) =>
       <Button key={value} size="sm" variant={status === value ? 'secondary' : 'ghost'} onClick={() => setStatus(value)}>{label}</Button>)}</div>
     {error ? <p role="alert" className="text-sm text-destructive">{errorMessage(error)}</p> : null}
+    <div id={paging.anchorId} className="scroll-mt-4" />
     {data && !data.items.length && <p className="st-card p-6 text-center text-sm text-muted-foreground">Tidak ada permintaan koreksi pada status ini.</p>}
     <ul className="space-y-3">{data?.items.map(row => <li key={row.id} className="st-card p-4 text-sm">
       <p className="text-xs text-muted-foreground">@{row.reporter.alias} · {relative(row.createdAt)}</p>
@@ -255,6 +265,7 @@ function Corrections() {
       {row.resolution && <p className="mt-2 text-muted-foreground">Keputusan: {row.resolution}</p>}
       {row.status === 'OPEN' && <Button size="sm" className="mt-3" onClick={() => setActive(row)}>Tinjau</Button>}
     </li>)}</ul>
+    {data && <Pagination label="permintaan" page={paging.page} pageSize={paging.pageSize} total={data.total} onPage={paging.setPage} onPageSize={paging.setPageSize} />}
     <Dialog open={!!active} onOpenChange={value => { if (!value) { setActive(undefined); setResolution(''); } }} title="Putuskan permintaan koreksi"
       description="Keputusan tercatat di audit dan dikirim ke pengaju lewat notifikasi.">
       <div className="space-y-4">
