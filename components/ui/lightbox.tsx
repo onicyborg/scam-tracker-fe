@@ -11,7 +11,7 @@ export type MediaFile = { id: string; name: string; mime: string; size: number }
 export const isMedia = (file: MediaFile) => file.mime.startsWith('image/') || file.mime.startsWith('video/');
 
 /**
- * Full-screen viewer for images and video: click or the zoom buttons to enlarge, drag to pan while zoomed,
+ * Full-screen viewer for images and video: click or the zoom buttons to enlarge, drag to pan while zoomed (kept inside the frame),
  * arrow keys or the side buttons to move through the set, and a download link for the original file.
  */
 export function Lightbox({ files, index, onIndexChange, onClose }: {
@@ -24,30 +24,53 @@ export function Lightbox({ files, index, onIndexChange, onClose }: {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [shown, setShown] = useState(index);
   const [failed, setFailed] = useState(false);
-  const drag = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean } | null>(null);
+  const image = useRef<HTMLImageElement>(null);
+  // Drag state lives outside React: each pointer move only writes the transform once per frame, with no re-render.
+  const drag = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean; frame: number; next: { x: number; y: number } } | null>(null);
   if (shown !== index) { setShown(index); setZoom(1); setPan({ x: 0, y: 0 }); setFailed(false); }
 
   const go = (step: number) => { if (open && files.length > 1) onIndexChange((at + step + files.length) % files.length); };
-  const zoomTo = (next: number) => { setZoom(Math.min(4, Math.max(1, next))); if (next <= 1) setPan({ x: 0, y: 0 }); };
+
+  /** Keeps the zoomed image covering its frame so it cannot be dragged off screen. Pan is in screen pixels. */
+  function clamp(p: { x: number; y: number }, z: number) {
+    const img = image.current, frame = img?.parentElement;
+    if (!img || !frame) return p;
+    const maxX = Math.max(0, (img.offsetWidth * z - frame.clientWidth) / 2);
+    const maxY = Math.max(0, (img.offsetHeight * z - frame.clientHeight) / 2);
+    return { x: Math.min(maxX, Math.max(-maxX, p.x)), y: Math.min(maxY, Math.max(-maxY, p.y)) };
+  }
+  function zoomTo(next: number) {
+    const z = Math.min(4, Math.max(1, next));
+    setZoom(z);
+    setPan(z <= 1 ? { x: 0, y: 0 } : clamp({ x: pan.x * z / zoom, y: pan.y * z / zoom }, z));
+  }
 
   function down(event: PointerEvent<HTMLImageElement>) {
-    drag.current = { x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y, moved: false };
+    drag.current = { x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y, moved: false, frame: 0, next: pan };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
   function move(event: PointerEvent<HTMLImageElement>) {
-    const start = drag.current;
-    if (!start || zoom === 1) return;
+    const start = drag.current, img = image.current;
+    if (!start || !img || zoom === 1) return;
     const dx = event.clientX - start.x, dy = event.clientY - start.y;
-    if (Math.abs(dx) + Math.abs(dy) > 3) start.moved = true;
-    setPan({ x: start.panX + dx / zoom, y: start.panY + dy / zoom });
+    if (!start.moved && Math.abs(dx) + Math.abs(dy) > 3) { start.moved = true; img.dataset.dragging = ''; }
+    start.next = clamp({ x: start.panX + dx, y: start.panY + dy }, zoom);
+    if (!start.frame) start.frame = requestAnimationFrame(() => {
+      start.frame = 0;
+      img.style.transform = `translate3d(${start.next.x}px, ${start.next.y}px, 0) scale(${zoom})`;
+    });
   }
   function up() {
     const start = drag.current;
     drag.current = null;
-    if (start && !start.moved) zoomTo(zoom > 1 ? 1 : 2.5);
+    if (!start) return;
+    cancelAnimationFrame(start.frame);
+    delete image.current?.dataset.dragging;
+    if (start.moved) setPan(start.next);
+    else zoomTo(zoom > 1 ? 1 : 2.5);
   }
 
-  const control = 'grid size-10 place-items-center rounded-full bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-primary';
+  const control = 'grid size-10 place-items-center rounded-full bg-black/55 text-white transition-colors hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-primary';
   return (
     <Primitive.Root open={open} onOpenChange={value => { if (!value) onClose(); }}>
       <Primitive.Portal>
@@ -78,10 +101,10 @@ export function Lightbox({ files, index, onIndexChange, onClose }: {
               ) : file.mime.startsWith('image/') ? (
                 // eslint-disable-next-line @next/next/no-img-element -- authenticated, permission-checked file stream
                 <img key={file.id} src={fileUrl(file.id)} alt={file.name} draggable={false} onError={() => setFailed(true)}
-                  onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }}
-                  className={cn('max-h-full max-w-full select-none object-contain transition-transform duration-150 motion-reduce:transition-none',
+                  ref={image} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+                  className={cn('st-lightbox-image max-h-full max-w-full select-none object-contain',
                     zoom > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in')}
-                  style={{ transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)`, touchAction: zoom > 1 ? 'none' : 'auto' }} />
+                  style={{ transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`, touchAction: zoom > 1 ? 'none' : 'auto' }} />
               ) : (
                 <video key={file.id} src={fileUrl(file.id)} controls autoPlay playsInline onError={() => setFailed(true)} className="max-h-full max-w-full rounded-lg bg-black" />
               )}
