@@ -10,6 +10,7 @@ import { sileo } from 'sileo';
 import { Avatar } from '@/components/app/avatar';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
+import { Pagination, usePaging, type Paged } from '@/components/ui/pagination';
 import { PasswordInput } from '@/components/ui/password-input';
 import { api, errorMessage, useApi } from '@/lib/api';
 import { formatTime, relative } from '@/lib/format';
@@ -44,13 +45,24 @@ export function Moderation({ superAdmin, selfId }: { superAdmin: boolean; selfId
 
 function Queue() {
   const [status, setStatus] = useState('OPEN');
-  const { data, error, reload } = useApi<{ items: FlagRow[] }>('/admin/flags?status=' + status);
+  const [kind, setKind] = useState('');
+  const [targetType, setTargetType] = useState('');
+  const paging = usePaging([status, kind, targetType].join('|'));
+  const { data, error, reload } = useApi<Paged<FlagRow>>(`/admin/flags?status=${status}${kind ? '&kind=' + kind : ''}${targetType ? '&targetType=' + targetType : ''}&${paging.query}`);
   const [active, setActive] = useState<FlagRow>();
   return <div className="space-y-4">
-    <div className="flex gap-2">{[['OPEN', 'Terbuka'], ['RESOLVED', 'Disembunyikan'], ['DISMISSED', 'Ditolak']].map(([value, label]) =>
-      <Button key={value} size="sm" variant={status === value ? 'default' : 'outline'} onClick={() => setStatus(value)}>{label}</Button>)}</div>
+    <div className="flex flex-wrap items-center gap-2">{[['OPEN', 'Terbuka'], ['RESOLVED', 'Disembunyikan'], ['DISMISSED', 'Ditolak']].map(([value, label]) =>
+      <Button key={value} size="sm" variant={status === value ? 'default' : 'outline'} onClick={() => setStatus(value)}>{label}</Button>)}
+      <select aria-label="Filter jenis laporan" className="st-select !min-h-9 !h-9 !py-0 !w-48 text-sm sm:ml-auto" value={kind} onChange={e => setKind(e.target.value)}>
+        <option value="">Semua jenis</option><option value="ABUSE">Konten bermasalah</option><option value="DISPUTE">Sanggahan</option>
+      </select>
+      <select aria-label="Filter konten" className="st-select !min-h-9 !h-9 !py-0 !w-48 text-sm" value={targetType} onChange={e => setTargetType(e.target.value)}>
+        <option value="">Semua konten</option>{Object.entries(targetLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+    </div>
+    <div id={paging.anchorId} className="scroll-mt-4" />
     {error ? <p role="alert" className="text-sm text-destructive">{errorMessage(error)}</p> : null}
-    {data && !data.items.length && <p className="st-card p-6 text-center text-sm text-muted-foreground">Tidak ada laporan konten pada status ini.</p>}
+    {data && !data.items.length && <p className="st-card p-6 text-center text-sm text-muted-foreground">{kind || targetType ? 'Tidak ada laporan konten yang cocok dengan filter.' : 'Tidak ada laporan konten pada status ini.'}</p>}
     <ul className="space-y-3">{data?.items.map(row => <li key={row.id} className="st-card p-4">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span className="st-chip" data-tone={row.kind === 'DISPUTE' ? 'warning' : 'danger'}>{row.kind === 'DISPUTE' ? 'Sanggahan' : 'Konten bermasalah'}</span>
@@ -64,6 +76,7 @@ function Queue() {
       {row.resolution && <p className="mt-2 text-sm text-muted-foreground">Keputusan: {row.resolution}</p>}
       {row.status === 'OPEN' && <Button size="sm" className="mt-3" onClick={() => setActive(row)}><Gavel className="size-4" /> Tinjau</Button>}
     </li>)}</ul>
+    {data && <Pagination label="laporan konten" page={paging.page} pageSize={paging.pageSize} total={data.total} onPage={paging.setPage} onPageSize={paging.setPageSize} />}
     <ResolveDialog row={active} onClose={() => setActive(undefined)} onDone={() => { setActive(undefined); void reload(); }} />
   </div>;
 }
@@ -155,7 +168,8 @@ function UserDirectory({ superAdmin, selfId }: { superAdmin: boolean; selfId: st
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState({ role: 'ANY', level: 'ANY', status: 'ANY' });
   const q = useDebounced(query.trim());
-  const directory = useDirectory({ q, ...filters });
+  const paging = usePaging([q, filters.role, filters.level, filters.status].join("|"));
+  const directory = useDirectory({ q, ...filters, page: String(paging.page), pageSize: String(paging.pageSize) });
   const { data, items, error, loading } = directory;
   const [suspend, setSuspend] = useState<UserRow>();
   const [identity, setIdentity] = useState<UserRow>();
@@ -209,7 +223,7 @@ function UserDirectory({ superAdmin, selfId }: { superAdmin: boolean; selfId: st
       </div>
     </div>
 
-    <div className="flex items-center gap-3 text-sm text-muted-foreground" aria-live="polite">
+    <div id={paging.anchorId} className="flex scroll-mt-4 items-center gap-3 text-sm text-muted-foreground" aria-live="polite">
       <span>{data ? `${data.total} pengguna${active ? ' cocok dengan filter' : ''}` : 'Memuat pengguna…'}</span>
       {active && <button type="button" className="text-primary hover:underline" onClick={() => { setQuery(''); setFilters({ role: 'ANY', level: 'ANY', status: 'ANY' }); }}>Hapus filter</button>}
     </div>
@@ -253,7 +267,7 @@ function UserDirectory({ superAdmin, selfId }: { superAdmin: boolean; selfId: st
         </tbody>
       </table>
     </div>
-    {directory.cursor && <div className="flex justify-center"><Button variant="outline" disabled={directory.loadingMore} onClick={() => void directory.more()}>{directory.loadingMore ? 'Memuat…' : 'Muat lagi'}</Button></div>}
+    {data && <Pagination label="pengguna" page={paging.page} pageSize={paging.pageSize} total={data.total} onPage={paging.setPage} onPageSize={paging.setPageSize} />}
 
     <SuspendDialog user={suspend} onClose={() => setSuspend(undefined)} onDone={() => { setSuspend(undefined); void directory.reload(); }} />
     <IdentityDialog user={identity} onClose={() => setIdentity(undefined)} />

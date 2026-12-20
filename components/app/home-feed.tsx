@@ -8,9 +8,9 @@ import { relative } from '@/lib/format';
 import type { Notification, ReportSummary } from '@/lib/types';
 
 export function HomeFeed() {
-  const mine = useApi<{ items: ReportSummary[] }>('/me/reports');
+  const mine = useApi<{ items: ReportSummary[] }>('/me/reports?pageSize=10');
   const latest = useApi<{ items: ReportSummary[] }>('/reports');
-  const notes = useApi<{ unread: number; items: Notification[] }>('/notifications');
+  const notes = useApi<{ unread: number; items: Notification[] }>('/notifications?pageSize=10');
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
       <div className="space-y-6">
