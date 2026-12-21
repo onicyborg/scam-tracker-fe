@@ -2,19 +2,20 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
-import { ExternalLink, Eye, EyeOff, FilePlus2, MessagesSquare, Paperclip, Plus, Search, Trash2, X } from 'lucide-react';
+import { ExternalLink, Eye, EyeOff, FilePlus2, MessagesSquare, Paperclip, Plus, QrCode, Search, Trash2, X } from 'lucide-react';
 import { sileo } from 'sileo';
 import { loadReference } from '@/components/app/checker';
+import { QrInput } from '@/components/checker/qr-input';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Lightbox, isMedia, type MediaFile } from '@/components/ui/lightbox';
 import { Pagination, usePaging, type Paged } from '@/components/ui/pagination';
 import { ApiError, api, errorMessage, fileUrl, uploadAccept, uploadFile, useApi } from '@/lib/api';
-import { formatMonth, formatTime, relative } from '@/lib/format';
+import { formatMonth, formatTime, relative, sourceText } from '@/lib/format';
 import type { Persona, Reference } from '@/lib/types';
 
-type Target = { type: 'BANK' | 'WALLET' | 'PHONE'; provider: string | null; providerLabel: string | null; identifier: string };
-type CaseRow = { id: string; postedMonth: string; modus: string; status: 'ACTIVE' | 'HIDDEN'; reviewDue: boolean; targets: Target[]; openCorrections: number; createdAt: string };
+type Target = { type: 'BANK' | 'WALLET' | 'PHONE' | 'QRIS'; provider: string | null; providerLabel: string | null; identifier: string };
+type CaseRow = { id: string; source: string; sourceLabel?: string; postedMonth: string; modus: string; status: 'ACTIVE' | 'HIDDEN'; reviewDue: boolean; targets: Target[]; openCorrections: number; createdAt: string };
 type Correction = { id: string; reason: string; status: string; resolution: string | null; createdAt: string; reporter: Persona };
 type CaseDetail = Omit<CaseRow, 'reviewDue' | 'openCorrections'> & {
   sourceUrl: string; note: string | null; hiddenReason: string | null; reviewAt: string; createdBy: Persona; roomCode?: string | null;
@@ -22,9 +23,9 @@ type CaseDetail = Omit<CaseRow, 'reviewDue' | 'openCorrections'> & {
 };
 type CorrectionRow = Correction & { case: { id: string; modus: string; status: string; postedMonth: string; targets: Target[] } };
 
-const targetText = (t: Target) => (t.providerLabel ? t.providerLabel + ' ' : t.type === 'PHONE' ? 'HP ' : '') + t.identifier;
+const targetText = (t: Target) => (t.providerLabel ? t.providerLabel + ' ' : t.type === 'PHONE' ? 'HP ' : t.type === 'QRIS' ? 'QRIS ' : '') + t.identifier;
 
-/** Super Admin only: scam warnings copied by hand from Facebook groups, each backed by evidence. */
+/** Super Admin only: scam warnings copied by hand from public posts (Facebook, X, Instagram, TikTok, Threads, other sites), each backed by evidence. */
 export function PublicSourcesAdmin() {
   const [view, setView] = useState<'cases' | 'corrections'>('cases');
   return <div className="space-y-4">
@@ -54,7 +55,7 @@ function Cases() {
       {[['ACTIVE', 'Tayang'], ['REVIEW_DUE', 'Perlu ditinjau ulang'], ['HIDDEN', 'Disembunyikan']].map(([value, label]) =>
         <Button key={value} size="sm" variant={status === value ? 'secondary' : 'ghost'} onClick={() => setStatus(value)}>{label}</Button>)}
       <select aria-label="Filter jenis nomor" className="st-select !min-h-9 !h-9 !py-0 !w-40 ml-auto text-sm" value={kind} onChange={e => setKind(e.target.value)}>
-        <option value="">Semua jenis</option><option value="BANK">Rekening bank</option><option value="WALLET">E-wallet</option><option value="PHONE">Nomor HP</option>
+        <option value="">Semua jenis</option><option value="BANK">Rekening bank</option><option value="WALLET">E-wallet</option><option value="PHONE">Nomor HP</option><option value="QRIS">QRIS</option>
       </select>
       <form className="relative" onSubmit={e => { e.preventDefault(); setQ(query.trim()); }}>
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -68,7 +69,7 @@ function Cases() {
     <ul className="space-y-3">{data?.items.map(row => <li key={row.id}>
       <button type="button" onClick={() => setOpen(row.id)} className="st-card block w-full p-4 text-left transition-colors hover:border-primary/50 motion-reduce:transition-none">
         <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span>Grup Facebook · {formatMonth(row.postedMonth)}</span><span>· dicatat {relative(row.createdAt)}</span>
+          <span>{sourceText(row).replace(/^./, c => c.toUpperCase())} · {formatMonth(row.postedMonth)}</span><span>· dicatat {relative(row.createdAt)}</span>
           {row.reviewDue && <span className="st-chip" data-tone="warning">Perlu ditinjau ulang</span>}
           {row.openCorrections > 0 && <span className="st-chip" data-tone="danger">{row.openCorrections} koreksi terbuka</span>}
         </span>
@@ -93,7 +94,8 @@ function AddCaseDialog({ open, onClose, onDone }: { open: boolean; onClose(): vo
   const [pending, setPending] = useState(false);
   useEffect(() => { if (open) void loadReference().then(setReference).catch(() => undefined); }, [open]);
 
-  function reset() { setTargets([{ type: 'BANK', provider: '', value: '' }]); setEvidence([]); setErrors({}); }
+  function reset() { setTargets([{ type: 'BANK', provider: '', value: '' }]); setEvidence([]); setErrors({}); setScanning(undefined); }
+  const [scanning, setScanning] = useState<number>();
   const setTarget = (index: number, patch: Partial<DraftTarget>) => setTargets(list => list.map((t, i) => i === index ? { ...t, ...patch } : t));
 
   async function addFiles(files: FileList) {
@@ -118,7 +120,7 @@ function AddCaseDialog({ open, onClose, onDone }: { open: boolean; onClose(): vo
     try {
       await api('/admin/public-sources', { body: {
         sourceUrl: form.get('sourceUrl'), postedOn: form.get('postedOn'), modus: form.get('modus'), note: form.get('note') || undefined,
-        evidenceIds: ready, targets: targets.map(t => ({ type: t.type, ...(t.type === 'PHONE' ? {} : { provider: t.provider }), value: t.value })),
+        evidenceIds: ready, targets: targets.map(t => ({ type: t.type, ...(t.type === 'PHONE' || t.type === 'QRIS' ? {} : { provider: t.provider }), value: t.value.trim() })),
       } });
       sileo.success({ title: 'Kasus sumber publik ditambahkan' });
       reset(); onDone();
@@ -130,29 +132,39 @@ function AddCaseDialog({ open, onClose, onDone }: { open: boolean; onClose(): vo
 
   const providers = (type: Target['type']) => type === 'BANK' ? reference?.banks : type === 'WALLET' ? reference?.wallets : undefined;
   const fieldError = (key: string) => errors[key] ? <p className="st-error">{errors[key]}</p> : null;
-  return <Dialog open={open} onOpenChange={value => { if (!value) onClose(); }} wide title="Tambah kasus dari grup Facebook"
+  return <Dialog open={open} onOpenChange={value => { if (!value) onClose(); }} wide title="Tambah kasus dari sumber publik"
     description="Masukkan hanya unggahan dengan bukti yang jelas. Kasus langsung tayang di hasil cek sebagai info sumber publik.">
     <form onSubmit={submit} className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
-        <div className="st-field"><label htmlFor="source-url">Tautan unggahan Facebook</label>
-          <input id="source-url" name="sourceUrl" type="url" className="st-input" required placeholder="https://www.facebook.com/groups/…/posts/…" />{fieldError('sourceUrl')}</div>
+        <div className="st-field"><label htmlFor="source-url">Tautan unggahan</label>
+          <input id="source-url" name="sourceUrl" type="url" className="st-input" required pattern="https://.+" placeholder="https://x.com/…/status/… atau https://www.facebook.com/groups/…" />{fieldError('sourceUrl')}{fieldError('source')}</div>
         <div className="st-field"><label htmlFor="source-month">Bulan unggahan</label>
           <input id="source-month" name="postedOn" type="month" className="st-input" required max={new Date().toISOString().slice(0, 7)} />{fieldError('postedOn')}</div>
       </div>
+      <p className="-mt-2 text-xs text-muted-foreground">Platform terbaca otomatis dari tautan: Facebook, X, Instagram, TikTok, Threads, atau situs web lain.</p>
       <div className="st-field"><label htmlFor="source-modus">Modus singkat (tampil ke publik)</label>
         <input id="source-modus" name="modus" className="st-input" required minLength={3} maxLength={120} placeholder="Contoh: mengaku anggota TNI, minta transfer uang muka" />{fieldError('modus')}</div>
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Nomor tujuan atau kontak</legend>
+        <legend className="text-sm font-medium">Nomor tujuan, QRIS, atau kontak</legend>
         {targets.map((target, index) => <div key={index} className="grid gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <select aria-label="Jenis" className="st-select" value={target.type} onChange={e => setTarget(index, { type: e.target.value as Target['type'], provider: '' })}>
-            <option value="BANK">Rekening bank</option><option value="WALLET">E-wallet</option><option value="PHONE">Nomor HP / WA</option></select>
+            <option value="BANK">Rekening bank</option><option value="WALLET">E-wallet</option><option value="PHONE">Nomor HP / WA</option><option value="QRIS">QRIS</option></select>
           {providers(target.type) ? <select aria-label="Penyedia" className="st-select" required value={target.provider} onChange={e => setTarget(index, { provider: e.target.value })}>
             <option value="">Pilih {target.type === 'BANK' ? 'bank' : 'e-wallet'}</option>
-            {providers(target.type)!.map(p => <option key={p.code} value={p.code}>{p.label}</option>)}</select> : <span className="hidden sm:block" />}
-          <input aria-label="Nomor" className="st-input font-mono" required inputMode="tel" maxLength={40} value={target.value} onChange={e => setTarget(index, { value: e.target.value })} />
+            {providers(target.type)!.map(p => <option key={p.code} value={p.code}>{p.label}</option>)}</select>
+            : target.type === 'QRIS' ? <Button type="button" variant="outline" aria-expanded={scanning === index} onClick={() => setScanning(scanning === index ? undefined : index)}>
+              <QrCode className="size-4" /> {scanning === index ? 'Tutup pemindai' : 'Pindai / unggah'}</Button>
+            : <span className="hidden sm:block" />}
+          {target.type === 'QRIS'
+            ? <input aria-label="NMID atau kode QRIS" className="st-input font-mono" required maxLength={2048} placeholder="NMID (ID1023…) atau tempel isi kode" value={target.value} onChange={e => setTarget(index, { value: e.target.value })} />
+            : <input aria-label="Nomor" className="st-input font-mono" required inputMode="tel" maxLength={40} value={target.value} onChange={e => setTarget(index, { value: e.target.value })} />}
           <Button type="button" variant="ghost" size="icon" aria-label="Hapus baris" disabled={targets.length === 1} onClick={() => setTargets(list => list.filter((_, i) => i !== index))}><Trash2 className="size-4" /></Button>
           {fieldError(`targets.${index}.value`)}{fieldError(`targets.${index}.provider`)}
+          {target.type === 'QRIS' && scanning === index && <div className="sm:col-span-4">
+            <QrInput payload={target.value} selectPayload={value => { if (value) setTarget(index, { value }); }}
+              readyLabel="QRIS terbaca, NMID diambil saat disimpan" candidatesLabel="Pilih kode QRIS yang dimaksud" />
+          </div>}
         </div>)}
         {targets.length < 5 && <Button type="button" size="sm" variant="outline" onClick={() => setTargets(list => [...list, { type: 'PHONE', provider: '', value: '' }])}><Plus className="size-4" /> Tambah nomor</Button>}
         {fieldError('targets')}
@@ -201,7 +213,7 @@ function CaseDialog({ id, onClose, onChanged }: { id?: string; onClose(): void; 
     {!data || data.id !== id ? <div className="h-40 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" /> : <div className="space-y-4 text-sm">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span className="st-chip" data-tone={data.status === 'ACTIVE' ? 'primary' : 'neutral'}>{data.status === 'ACTIVE' ? 'Tayang' : 'Disembunyikan'}</span>
-        <span>Unggahan {formatMonth(data.postedMonth)} · dicatat @{data.createdBy.alias} {formatTime(data.createdAt)} · tinjau ulang {data.reviewAt}</span>
+        <span>Unggahan di {sourceText(data)} {formatMonth(data.postedMonth)} · dicatat @{data.createdBy.alias} {formatTime(data.createdAt)} · tinjau ulang {data.reviewAt}</span>
       </div>
       <p className="text-base font-semibold">{data.modus}</p>
       <div className="flex flex-wrap gap-1.5">{data.targets.map(t => <span key={t.type + t.identifier} className="st-chip font-mono">{targetText(t)}</span>)}</div>

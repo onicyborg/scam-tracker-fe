@@ -14,7 +14,7 @@ export type SignedIn = Extract<Me, { recoveryRequired: false }>;
 export type Option = { code: string; label: string };
 export type Reference = {
   banks: Option[]; wallets: Option[]; socialPlatforms: Option[]; categories: Option[];
-  intelKinds: (Option & { hint: string })[]; agreementVersion: string;
+  intelKinds: (Option & { hint: string })[]; sourcePlatforms?: Option[]; agreementVersion: string;
 };
 export type District = { code: string; name: string; province: string };
 
@@ -48,7 +48,7 @@ export type SitePreview = {
 export type ReportDetail = ReportSummary & {
   /** PUBLIC_SOURCE: the discussion and canvas room of a public-source case, not a report. Older API versions omit it. */
   kind?: 'REPORT' | 'PUBLIC_SOURCE';
-  publicSource?: { caseId: string; source: PublicSource['source']; postedMonth: string; sourceUrl: string | null } | null;
+  publicSource?: { caseId: string; source: PublicSource['source']; sourceLabel?: string; postedMonth: string; sourceUrl: string | null } | null;
   id: string; story: string; incidentDate: string | null; lossAmount: number | null; hiddenReason: string | null; agreementVersion: string; updatedAt: string;
   evidence: { id: string; name: string; mime: string; size: number; sha256: string | null }[];
   intel: IntelItem[];
@@ -70,6 +70,7 @@ export type CheckResult = {
   publicSources?: PublicSource[];
 };
 
-export type PublicSource = { id: string; code?: string | null; source: 'FACEBOOK_GROUP'; postedMonth: string; modus: string };
+export type SourcePlatform = 'FACEBOOK_GROUP' | 'X' | 'INSTAGRAM' | 'TIKTOK' | 'THREADS' | 'WEB';
+export type PublicSource = { id: string; code?: string | null; source: SourcePlatform; sourceLabel?: string; postedMonth: string; modus: string };
 
 export type Notification = { id: string; type: string; title: string; body: string; reportCode: string | null; read: boolean; createdAt: string };

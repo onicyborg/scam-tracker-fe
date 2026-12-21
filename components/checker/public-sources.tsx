@@ -7,10 +7,9 @@ import { sileo } from 'sileo';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { ApiError, api, errorMessage } from '@/lib/api';
-import { formatMonth } from '@/lib/format';
+import { formatMonth, sourceText } from '@/lib/format';
 import type { PublicSource } from '@/lib/types';
 
-const sourceLabel: Record<PublicSource['source'], string> = { FACEBOOK_GROUP: 'grup Facebook' };
 
 /**
  * Public-source cases next to a check result. They are not reports: the wording stays neutral, names no owner
@@ -35,7 +34,7 @@ export function PublicSources({ items }: { items: PublicSource[] }) {
         {items.map(item => (
           <li key={item.id} className="flex flex-col gap-3 p-4">
             <div className="min-w-0 text-sm">
-              <p className="text-xs text-muted-foreground">Unggahan di {sourceLabel[item.source]} · {formatMonth(item.postedMonth)}</p>
+              <p className="text-xs text-muted-foreground">Unggahan di {sourceText(item)} · {formatMonth(item.postedMonth)}</p>
               <p className="mt-0.5 font-medium">{item.modus}</p>
             </div>
             <div className="flex flex-wrap gap-2">
