@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
-import { ExternalLink, Eye, EyeOff, FilePlus2, MessagesSquare, Paperclip, Plus, Search, Trash2, X } from 'lucide-react';
+import { ExternalLink, Eye, EyeOff, FilePlus2, MessagesSquare, Paperclip, Plus, QrCode, Search, Trash2, X } from 'lucide-react';
 import { sileo } from 'sileo';
 import { loadReference } from '@/components/app/checker';
+import { qrImageTypes, readQrImage } from '@/components/checker/read-qr';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Lightbox, isMedia, type MediaFile } from '@/components/ui/lightbox';
@@ -13,7 +14,7 @@ import { ApiError, api, errorMessage, fileUrl, uploadAccept, uploadFile, useApi 
 import { formatMonth, formatTime, relative, sourceText } from '@/lib/format';
 import type { Persona, Reference } from '@/lib/types';
 
-type Target = { type: 'BANK' | 'WALLET' | 'PHONE'; provider: string | null; providerLabel: string | null; identifier: string };
+type Target = { type: 'BANK' | 'WALLET' | 'PHONE' | 'QRIS'; provider: string | null; providerLabel: string | null; identifier: string };
 type CaseRow = { id: string; source: string; sourceLabel?: string; postedMonth: string; modus: string; status: 'ACTIVE' | 'HIDDEN'; reviewDue: boolean; targets: Target[]; openCorrections: number; createdAt: string };
 type Correction = { id: string; reason: string; status: string; resolution: string | null; createdAt: string; reporter: Persona };
 type CaseDetail = Omit<CaseRow, 'reviewDue' | 'openCorrections'> & {
@@ -22,7 +23,7 @@ type CaseDetail = Omit<CaseRow, 'reviewDue' | 'openCorrections'> & {
 };
 type CorrectionRow = Correction & { case: { id: string; modus: string; status: string; postedMonth: string; targets: Target[] } };
 
-const targetText = (t: Target) => (t.providerLabel ? t.providerLabel + ' ' : t.type === 'PHONE' ? 'HP ' : '') + t.identifier;
+const targetText = (t: Target) => (t.providerLabel ? t.providerLabel + ' ' : t.type === 'PHONE' ? 'HP ' : t.type === 'QRIS' ? 'QRIS ' : '') + t.identifier;
 
 /** Super Admin only: scam warnings copied by hand from public posts (Facebook, X, Instagram, TikTok, Threads, other sites), each backed by evidence. */
 export function PublicSourcesAdmin() {
@@ -54,7 +55,7 @@ function Cases() {
       {[['ACTIVE', 'Tayang'], ['REVIEW_DUE', 'Perlu ditinjau ulang'], ['HIDDEN', 'Disembunyikan']].map(([value, label]) =>
         <Button key={value} size="sm" variant={status === value ? 'secondary' : 'ghost'} onClick={() => setStatus(value)}>{label}</Button>)}
       <select aria-label="Filter jenis nomor" className="st-select !min-h-9 !h-9 !py-0 !w-40 ml-auto text-sm" value={kind} onChange={e => setKind(e.target.value)}>
-        <option value="">Semua jenis</option><option value="BANK">Rekening bank</option><option value="WALLET">E-wallet</option><option value="PHONE">Nomor HP</option>
+        <option value="">Semua jenis</option><option value="BANK">Rekening bank</option><option value="WALLET">E-wallet</option><option value="PHONE">Nomor HP</option><option value="QRIS">QRIS</option>
       </select>
       <form className="relative" onSubmit={e => { e.preventDefault(); setQ(query.trim()); }}>
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -96,6 +97,18 @@ function AddCaseDialog({ open, onClose, onDone }: { open: boolean; onClose(): vo
   function reset() { setTargets([{ type: 'BANK', provider: '', value: '' }]); setEvidence([]); setErrors({}); }
   const setTarget = (index: number, patch: Partial<DraftTarget>) => setTargets(list => list.map((t, i) => i === index ? { ...t, ...patch } : t));
 
+  /** Reads the QR in a screenshot so the whole code is sent; a printed NMID can also be typed by hand. */
+  async function scanQris(index: number, file: File) {
+    try {
+      const codes = await readQrImage(file);
+      if (!codes.length) throw new Error('QR tidak ditemukan di gambar. Ketik NMID yang tertera (ID…).');
+      setTarget(index, { value: codes[0] });
+      setErrors(list => { const next = { ...list }; delete next[`targets.${index}.value`]; return next; });
+    } catch (cause) {
+      setErrors(list => ({ ...list, [`targets.${index}.value`]: errorMessage(cause) }));
+    }
+  }
+
   async function addFiles(files: FileList) {
     for (const file of Array.from(files).slice(0, 6 - evidence.length)) {
       const key = crypto.randomUUID();
@@ -118,7 +131,7 @@ function AddCaseDialog({ open, onClose, onDone }: { open: boolean; onClose(): vo
     try {
       await api('/admin/public-sources', { body: {
         sourceUrl: form.get('sourceUrl'), postedOn: form.get('postedOn'), modus: form.get('modus'), note: form.get('note') || undefined,
-        evidenceIds: ready, targets: targets.map(t => ({ type: t.type, ...(t.type === 'PHONE' ? {} : { provider: t.provider }), value: t.value })),
+        evidenceIds: ready, targets: targets.map(t => ({ type: t.type, ...(t.type === 'PHONE' || t.type === 'QRIS' ? {} : { provider: t.provider }), value: t.value.trim() })),
       } });
       sileo.success({ title: 'Kasus sumber publik ditambahkan' });
       reset(); onDone();
@@ -144,14 +157,20 @@ function AddCaseDialog({ open, onClose, onDone }: { open: boolean; onClose(): vo
         <input id="source-modus" name="modus" className="st-input" required minLength={3} maxLength={120} placeholder="Contoh: mengaku anggota TNI, minta transfer uang muka" />{fieldError('modus')}</div>
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Nomor tujuan atau kontak</legend>
+        <legend className="text-sm font-medium">Nomor tujuan, QRIS, atau kontak</legend>
         {targets.map((target, index) => <div key={index} className="grid gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <select aria-label="Jenis" className="st-select" value={target.type} onChange={e => setTarget(index, { type: e.target.value as Target['type'], provider: '' })}>
-            <option value="BANK">Rekening bank</option><option value="WALLET">E-wallet</option><option value="PHONE">Nomor HP / WA</option></select>
+            <option value="BANK">Rekening bank</option><option value="WALLET">E-wallet</option><option value="PHONE">Nomor HP / WA</option><option value="QRIS">QRIS</option></select>
           {providers(target.type) ? <select aria-label="Penyedia" className="st-select" required value={target.provider} onChange={e => setTarget(index, { provider: e.target.value })}>
             <option value="">Pilih {target.type === 'BANK' ? 'bank' : 'e-wallet'}</option>
-            {providers(target.type)!.map(p => <option key={p.code} value={p.code}>{p.label}</option>)}</select> : <span className="hidden sm:block" />}
-          <input aria-label="Nomor" className="st-input font-mono" required inputMode="tel" maxLength={40} value={target.value} onChange={e => setTarget(index, { value: e.target.value })} />
+            {providers(target.type)!.map(p => <option key={p.code} value={p.code}>{p.label}</option>)}</select>
+            : target.type === 'QRIS' ? <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-3 text-sm hover:border-primary/60">
+              <QrCode className="size-4 text-primary" aria-hidden="true" /> Baca dari gambar
+              <input type="file" className="sr-only" accept={qrImageTypes.join(',')} onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void scanQris(index, file); }} /></label>
+            : <span className="hidden sm:block" />}
+          {target.type === 'QRIS'
+            ? <input aria-label="NMID atau kode QRIS" className="st-input font-mono" required maxLength={2048} placeholder="ID1023… atau isi kode QRIS" value={target.value} onChange={e => setTarget(index, { value: e.target.value })} />
+            : <input aria-label="Nomor" className="st-input font-mono" required inputMode="tel" maxLength={40} value={target.value} onChange={e => setTarget(index, { value: e.target.value })} />}
           <Button type="button" variant="ghost" size="icon" aria-label="Hapus baris" disabled={targets.length === 1} onClick={() => setTargets(list => list.filter((_, i) => i !== index))}><Trash2 className="size-4" /></Button>
           {fieldError(`targets.${index}.value`)}{fieldError(`targets.${index}.provider`)}
         </div>)}
