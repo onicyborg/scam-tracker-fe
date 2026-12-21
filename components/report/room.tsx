@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Lightbox } from '@/components/ui/lightbox';
 import { api, errorMessage, fileUrl } from '@/lib/api';
-import { fileSize, formatDate, formatMonth, rupiah } from '@/lib/format';
+import { fileSize, formatDate, formatMonth, rupiah, sourceText } from '@/lib/format';
 import type { IntelItem, Message, ReportDetail } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { AddInfoDialog } from './add-info';
@@ -212,7 +212,7 @@ function SourceHeader({ report, onExportGate, onCorrect }: { report: ReportDetai
       <div className="relative flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span className="rounded-md bg-accent px-2 py-1 font-mono font-semibold text-primary">{report.code}</span>
         <span className="st-chip" data-tone="warning"><Globe className="size-3.5" aria-hidden="true" /> Info dari sumber publik</span>
-        {source && <span>Unggahan di grup Facebook · {formatMonth(source.postedMonth)}</span>}
+        {source && <span>Unggahan di {sourceText(source)} · {formatMonth(source.postedMonth)}</span>}
         {report.status !== 'PUBLISHED' && <span className="st-chip" data-tone="danger">Disembunyikan</span>}
       </div>
       <h1 className="relative mt-2 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{report.title}</h1>
