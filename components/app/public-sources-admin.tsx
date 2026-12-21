@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ExternalLink, Eye, EyeOff, FilePlus2, MessagesSquare, Paperclip, Plus, QrCode, Search, Trash2, X } from 'lucide-react';
 import { sileo } from 'sileo';
 import { loadReference } from '@/components/app/checker';
-import { qrImageTypes, readQrImage } from '@/components/checker/read-qr';
+import { QrInput } from '@/components/checker/qr-input';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Lightbox, isMedia, type MediaFile } from '@/components/ui/lightbox';
@@ -94,20 +94,9 @@ function AddCaseDialog({ open, onClose, onDone }: { open: boolean; onClose(): vo
   const [pending, setPending] = useState(false);
   useEffect(() => { if (open) void loadReference().then(setReference).catch(() => undefined); }, [open]);
 
-  function reset() { setTargets([{ type: 'BANK', provider: '', value: '' }]); setEvidence([]); setErrors({}); }
+  function reset() { setTargets([{ type: 'BANK', provider: '', value: '' }]); setEvidence([]); setErrors({}); setScanning(undefined); }
+  const [scanning, setScanning] = useState<number>();
   const setTarget = (index: number, patch: Partial<DraftTarget>) => setTargets(list => list.map((t, i) => i === index ? { ...t, ...patch } : t));
-
-  /** Reads the QR in a screenshot so the whole code is sent; a printed NMID can also be typed by hand. */
-  async function scanQris(index: number, file: File) {
-    try {
-      const codes = await readQrImage(file);
-      if (!codes.length) throw new Error('QR tidak ditemukan di gambar. Ketik NMID yang tertera (ID…).');
-      setTarget(index, { value: codes[0] });
-      setErrors(list => { const next = { ...list }; delete next[`targets.${index}.value`]; return next; });
-    } catch (cause) {
-      setErrors(list => ({ ...list, [`targets.${index}.value`]: errorMessage(cause) }));
-    }
-  }
 
   async function addFiles(files: FileList) {
     for (const file of Array.from(files).slice(0, 6 - evidence.length)) {
@@ -164,15 +153,18 @@ function AddCaseDialog({ open, onClose, onDone }: { open: boolean; onClose(): vo
           {providers(target.type) ? <select aria-label="Penyedia" className="st-select" required value={target.provider} onChange={e => setTarget(index, { provider: e.target.value })}>
             <option value="">Pilih {target.type === 'BANK' ? 'bank' : 'e-wallet'}</option>
             {providers(target.type)!.map(p => <option key={p.code} value={p.code}>{p.label}</option>)}</select>
-            : target.type === 'QRIS' ? <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-3 text-sm hover:border-primary/60">
-              <QrCode className="size-4 text-primary" aria-hidden="true" /> Baca dari gambar
-              <input type="file" className="sr-only" accept={qrImageTypes.join(',')} onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void scanQris(index, file); }} /></label>
+            : target.type === 'QRIS' ? <Button type="button" variant="outline" aria-expanded={scanning === index} onClick={() => setScanning(scanning === index ? undefined : index)}>
+              <QrCode className="size-4" /> {scanning === index ? 'Tutup pemindai' : 'Pindai / unggah'}</Button>
             : <span className="hidden sm:block" />}
           {target.type === 'QRIS'
-            ? <input aria-label="NMID atau kode QRIS" className="st-input font-mono" required maxLength={2048} placeholder="ID1023… atau isi kode QRIS" value={target.value} onChange={e => setTarget(index, { value: e.target.value })} />
+            ? <input aria-label="NMID atau kode QRIS" className="st-input font-mono" required maxLength={2048} placeholder="NMID (ID1023…) atau tempel isi kode" value={target.value} onChange={e => setTarget(index, { value: e.target.value })} />
             : <input aria-label="Nomor" className="st-input font-mono" required inputMode="tel" maxLength={40} value={target.value} onChange={e => setTarget(index, { value: e.target.value })} />}
           <Button type="button" variant="ghost" size="icon" aria-label="Hapus baris" disabled={targets.length === 1} onClick={() => setTargets(list => list.filter((_, i) => i !== index))}><Trash2 className="size-4" /></Button>
           {fieldError(`targets.${index}.value`)}{fieldError(`targets.${index}.provider`)}
+          {target.type === 'QRIS' && scanning === index && <div className="sm:col-span-4">
+            <QrInput payload={target.value} selectPayload={value => { if (value) setTarget(index, { value }); }}
+              readyLabel="QRIS terbaca, NMID diambil saat disimpan" candidatesLabel="Pilih kode QRIS yang dimaksud" />
+          </div>}
         </div>)}
         {targets.length < 5 && <Button type="button" size="sm" variant="outline" onClick={() => setTargets(list => [...list, { type: 'PHONE', provider: '', value: '' }])}><Plus className="size-4" /> Tambah nomor</Button>}
         {fieldError('targets')}
