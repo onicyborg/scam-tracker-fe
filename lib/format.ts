@@ -21,3 +21,9 @@ export const fileSize = (bytes: number) => bytes < 1024 * 1024 ? Math.ceil(bytes
 const monthFormat = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 /** "2026-10" → "Oktober 2026". */
 export const formatMonth = (month: string) => monthFormat.format(new Date(month + '-01T00:00:00Z'));
+
+const sourceNames: Record<string, string> = {
+  FACEBOOK_GROUP: 'grup Facebook', X: 'X (Twitter)', INSTAGRAM: 'Instagram', TIKTOK: 'TikTok', THREADS: 'Threads', WEB: 'situs web',
+};
+/** Where a public-source case was posted, e.g. "grup Facebook"; the API label wins when present. */
+export const sourceText = (s: { source: string; sourceLabel?: string }) => s.sourceLabel ?? sourceNames[s.source] ?? 'sumber publik';

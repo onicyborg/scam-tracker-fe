@@ -10,11 +10,11 @@ import { Dialog } from '@/components/ui/dialog';
 import { Lightbox, isMedia, type MediaFile } from '@/components/ui/lightbox';
 import { Pagination, usePaging, type Paged } from '@/components/ui/pagination';
 import { ApiError, api, errorMessage, fileUrl, uploadAccept, uploadFile, useApi } from '@/lib/api';
-import { formatMonth, formatTime, relative } from '@/lib/format';
+import { formatMonth, formatTime, relative, sourceText } from '@/lib/format';
 import type { Persona, Reference } from '@/lib/types';
 
 type Target = { type: 'BANK' | 'WALLET' | 'PHONE'; provider: string | null; providerLabel: string | null; identifier: string };
-type CaseRow = { id: string; postedMonth: string; modus: string; status: 'ACTIVE' | 'HIDDEN'; reviewDue: boolean; targets: Target[]; openCorrections: number; createdAt: string };
+type CaseRow = { id: string; source: string; sourceLabel?: string; postedMonth: string; modus: string; status: 'ACTIVE' | 'HIDDEN'; reviewDue: boolean; targets: Target[]; openCorrections: number; createdAt: string };
 type Correction = { id: string; reason: string; status: string; resolution: string | null; createdAt: string; reporter: Persona };
 type CaseDetail = Omit<CaseRow, 'reviewDue' | 'openCorrections'> & {
   sourceUrl: string; note: string | null; hiddenReason: string | null; reviewAt: string; createdBy: Persona; roomCode?: string | null;
@@ -24,7 +24,7 @@ type CorrectionRow = Correction & { case: { id: string; modus: string; status: s
 
 const targetText = (t: Target) => (t.providerLabel ? t.providerLabel + ' ' : t.type === 'PHONE' ? 'HP ' : '') + t.identifier;
 
-/** Super Admin only: scam warnings copied by hand from Facebook groups, each backed by evidence. */
+/** Super Admin only: scam warnings copied by hand from public posts (Facebook, X, Instagram, TikTok, Threads, other sites), each backed by evidence. */
 export function PublicSourcesAdmin() {
   const [view, setView] = useState<'cases' | 'corrections'>('cases');
   return <div className="space-y-4">
@@ -68,7 +68,7 @@ function Cases() {
     <ul className="space-y-3">{data?.items.map(row => <li key={row.id}>
       <button type="button" onClick={() => setOpen(row.id)} className="st-card block w-full p-4 text-left transition-colors hover:border-primary/50 motion-reduce:transition-none">
         <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span>Grup Facebook · {formatMonth(row.postedMonth)}</span><span>· dicatat {relative(row.createdAt)}</span>
+          <span>{sourceText(row).replace(/^./, c => c.toUpperCase())} · {formatMonth(row.postedMonth)}</span><span>· dicatat {relative(row.createdAt)}</span>
           {row.reviewDue && <span className="st-chip" data-tone="warning">Perlu ditinjau ulang</span>}
           {row.openCorrections > 0 && <span className="st-chip" data-tone="danger">{row.openCorrections} koreksi terbuka</span>}
         </span>
@@ -130,15 +130,16 @@ function AddCaseDialog({ open, onClose, onDone }: { open: boolean; onClose(): vo
 
   const providers = (type: Target['type']) => type === 'BANK' ? reference?.banks : type === 'WALLET' ? reference?.wallets : undefined;
   const fieldError = (key: string) => errors[key] ? <p className="st-error">{errors[key]}</p> : null;
-  return <Dialog open={open} onOpenChange={value => { if (!value) onClose(); }} wide title="Tambah kasus dari grup Facebook"
+  return <Dialog open={open} onOpenChange={value => { if (!value) onClose(); }} wide title="Tambah kasus dari sumber publik"
     description="Masukkan hanya unggahan dengan bukti yang jelas. Kasus langsung tayang di hasil cek sebagai info sumber publik.">
     <form onSubmit={submit} className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
-        <div className="st-field"><label htmlFor="source-url">Tautan unggahan Facebook</label>
-          <input id="source-url" name="sourceUrl" type="url" className="st-input" required placeholder="https://www.facebook.com/groups/…/posts/…" />{fieldError('sourceUrl')}</div>
+        <div className="st-field"><label htmlFor="source-url">Tautan unggahan</label>
+          <input id="source-url" name="sourceUrl" type="url" className="st-input" required pattern="https://.+" placeholder="https://x.com/…/status/… atau https://www.facebook.com/groups/…" />{fieldError('sourceUrl')}{fieldError('source')}</div>
         <div className="st-field"><label htmlFor="source-month">Bulan unggahan</label>
           <input id="source-month" name="postedOn" type="month" className="st-input" required max={new Date().toISOString().slice(0, 7)} />{fieldError('postedOn')}</div>
       </div>
+      <p className="-mt-2 text-xs text-muted-foreground">Platform terbaca otomatis dari tautan: Facebook, X, Instagram, TikTok, Threads, atau situs web lain.</p>
       <div className="st-field"><label htmlFor="source-modus">Modus singkat (tampil ke publik)</label>
         <input id="source-modus" name="modus" className="st-input" required minLength={3} maxLength={120} placeholder="Contoh: mengaku anggota TNI, minta transfer uang muka" />{fieldError('modus')}</div>
 
@@ -201,7 +202,7 @@ function CaseDialog({ id, onClose, onChanged }: { id?: string; onClose(): void; 
     {!data || data.id !== id ? <div className="h-40 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" /> : <div className="space-y-4 text-sm">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span className="st-chip" data-tone={data.status === 'ACTIVE' ? 'primary' : 'neutral'}>{data.status === 'ACTIVE' ? 'Tayang' : 'Disembunyikan'}</span>
-        <span>Unggahan {formatMonth(data.postedMonth)} · dicatat @{data.createdBy.alias} {formatTime(data.createdAt)} · tinjau ulang {data.reviewAt}</span>
+        <span>Unggahan di {sourceText(data)} {formatMonth(data.postedMonth)} · dicatat @{data.createdBy.alias} {formatTime(data.createdAt)} · tinjau ulang {data.reviewAt}</span>
       </div>
       <p className="text-base font-semibold">{data.modus}</p>
       <div className="flex flex-wrap gap-1.5">{data.targets.map(t => <span key={t.type + t.identifier} className="st-chip font-mono">{targetText(t)}</span>)}</div>
