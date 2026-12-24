@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
-import { BadgeCheck, Bell, ChevronsUpDown, Compass, ExternalLink, Files, LogOut, Shield, VenetianMask, House, Map, Menu, Search, ShieldAlert, X, LogIn } from 'lucide-react';
+import { BadgeCheck, Bell, ChevronsUpDown, ExternalLink, LogOut, Shield, VenetianMask, Menu, X, LogIn } from 'lucide-react';
+import { BellIcon, CompassIcon, FilesIcon, HouseIcon, MapIcon, SearchIcon, ShieldAlertIcon, type AnimatedIcon } from '@/components/motion/animated-icons';
 import { DropdownMenu } from 'radix-ui';
 import { BrandLink } from '@/components/brand-link';
 import { Avatar } from '@/components/app/avatar';
@@ -12,20 +13,20 @@ import type { Me } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { SlideIndicator } from '@/components/motion/slide-indicator';
 
-type Item = { href: string; label: string; icon: typeof House; hint: string; when?: 'member' | 'staff' };
+type Item = { href: string; label: string; icon: AnimatedIcon; hint: string; when?: 'member' | 'staff' };
 const groups: { label: string; items: Item[] }[] = [
   { label: 'Telusuri', items: [
-    { href: '/beranda', label: 'Beranda', icon: House, hint: 'Ringkasan aktivitasmu', when: 'member' },
-    { href: '/cek', label: 'Cek tujuan', icon: Search, hint: 'Rekening, e-wallet, QRIS, nomor HP' },
-    { href: '/laporan', label: 'Jelajahi laporan', icon: Compass, hint: 'Laporan publik dan diskusinya' },
-    { href: '/peta', label: 'Peta', icon: Map, hint: 'Sebaran laporan per wilayah' },
+    { href: '/beranda', label: 'Beranda', icon: HouseIcon, hint: 'Ringkasan aktivitasmu', when: 'member' },
+    { href: '/cek', label: 'Cek tujuan', icon: SearchIcon, hint: 'Rekening, e-wallet, QRIS, nomor HP' },
+    { href: '/laporan', label: 'Jelajahi laporan', icon: CompassIcon, hint: 'Laporan publik dan diskusinya' },
+    { href: '/peta', label: 'Peta', icon: MapIcon, hint: 'Sebaran laporan per wilayah' },
   ] },
   { label: 'Milikku', items: [
-    { href: '/laporan-saya', label: 'Laporan saya', icon: Files, hint: 'Laporan yang kamu buat', when: 'member' },
-    { href: '/notifikasi', label: 'Notifikasi', icon: Bell, hint: 'Balasan, usulan, keputusan', when: 'member' },
+    { href: '/laporan-saya', label: 'Laporan saya', icon: FilesIcon, hint: 'Laporan yang kamu buat', when: 'member' },
+    { href: '/notifikasi', label: 'Notifikasi', icon: BellIcon, hint: 'Balasan, usulan, keputusan', when: 'member' },
   ] },
   { label: 'Staf', items: [
-    { href: '/moderasi', label: 'Moderasi', icon: ShieldAlert, hint: 'Laporan konten, pengguna, staf', when: 'staff' },
+    { href: '/moderasi', label: 'Moderasi', icon: ShieldAlertIcon, hint: 'Laporan konten, pengguna, staf', when: 'staff' },
   ] },
 ];
 

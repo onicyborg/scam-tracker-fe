@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowRight, Check, Circle, Compass, FilePlus2, Map, Search, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, Circle, FilePlus2, Sparkles } from 'lucide-react';
+import { CompassIcon, FilePlusIcon, MapIcon, SearchIcon } from '@/components/motion/animated-icons';
 import { Avatar } from '@/components/app/avatar';
 import { Page } from '@/components/app/shell';
 import { Button } from '@/components/ui/button';
@@ -8,10 +9,10 @@ import { HomeFeed } from '@/components/app/home-feed';
 import { getMe } from '@/lib/session';
 
 const actions = [
-  { href: '/cek', icon: Search, title: 'Cek tujuan', text: 'Rekening, e-wallet, QRIS, atau nomor HP sebelum transfer.' },
-  { href: '/lapor', icon: FilePlus2, title: 'Buat laporan', text: 'Bagikan pengalamanmu dengan bukti agar orang lain waspada.' },
-  { href: '/laporan', icon: Compass, title: 'Bantu investigasi', text: 'Tambah petunjuk di canvas atau ikut diskusi laporan lain.' },
-  { href: '/peta', icon: Map, title: 'Lihat peta', text: 'Sebaran laporan per kota dan kabupaten.' },
+  { href: '/cek', icon: SearchIcon, title: 'Cek tujuan', text: 'Rekening, e-wallet, QRIS, atau nomor HP sebelum transfer.' },
+  { href: '/lapor', icon: FilePlusIcon, title: 'Buat laporan', text: 'Bagikan pengalamanmu dengan bukti agar orang lain waspada.' },
+  { href: '/laporan', icon: CompassIcon, title: 'Bantu investigasi', text: 'Tambah petunjuk di canvas atau ikut diskusi laporan lain.' },
+  { href: '/peta', icon: MapIcon, title: 'Lihat peta', text: 'Sebaran laporan per kota dan kabupaten.' },
 ];
 
 export default async function HomePage() {
