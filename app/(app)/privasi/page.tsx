@@ -1,6 +1,8 @@
 import { Page, PageHeader } from '@/components/app/shell';
+import { indexed } from '@/lib/seo';
 
-export const metadata = { title: 'Kebijakan Privasi' };
+export const metadata = indexed({ path: '/privasi', title: 'Kebijakan Privasi',
+  description: 'Data apa yang disimpan ScamTracker, siapa yang dapat melihatnya, dan kapan identitas pelapor dapat dibuka.' });
 
 export default function PrivacyPage() {
   return (

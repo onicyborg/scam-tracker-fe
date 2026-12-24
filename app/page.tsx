@@ -12,9 +12,19 @@ import { MorphText } from '@/components/marketing/morph-text';
 import { PersonaMorph } from '@/components/marketing/persona-morph';
 import { LandingMotion } from '@/components/marketing/landing-motion';
 import { Reveal, SpotlightGroup } from '@/components/marketing/reveal';
+import { checkGuides, guidePath } from '@/lib/check-guides';
+import { indexed, siteUrl } from '@/lib/seo';
 import { getMe } from '@/lib/session';
 import '@/app/(app)/app.css';
 import './landing.css';
+
+const description = 'Cek rekening, e-wallet, QRIS, dan nomor HP sebelum transfer. Cocokkan dengan laporan korban penipuan dari komunitas, gratis dan tanpa login.';
+export const metadata = indexed({ path: '/', absolute: true, title: 'ScamTracker: Cek Rekening, Nomor HP, dan QRIS Penipu', description });
+
+const structuredData = { '@context': 'https://schema.org', '@graph': [
+  { '@type': 'WebSite', '@id': siteUrl + '/#website', url: siteUrl, name: 'ScamTracker', description, inLanguage: 'id-ID', publisher: { '@id': siteUrl + '/#organization' } },
+  { '@type': 'Organization', '@id': siteUrl + '/#organization', name: 'ScamTracker', url: siteUrl, logo: siteUrl + '/brandmark.png' },
+] };
 
 const providers = ['BCA', 'BRI', 'BNI', 'Mandiri', 'BSI', 'CIMB Niaga', 'Permata', 'Danamon', 'BTN', 'SeaBank', 'Jago', 'GoPay', 'OVO', 'DANA', 'ShopeePay', 'LinkAja', 'QRIS', 'WhatsApp'];
 const features = [
@@ -40,6 +50,7 @@ export default async function Landing() {
   const signedIn = !!me;
   return (
     <div className="st-landing">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
       <LandingMotion />
       <header className="st-nav">
         <div className="st-wrap st-nav-inner">
@@ -190,7 +201,7 @@ export default async function Landing() {
         <div className="st-wrap st-footer-inner">
           <div><BrandLink /><p>ScamTracker adalah platform komunitas, bukan bank, aparat, atau pengadilan. Isi laporan berasal dari pengguna.</p></div>
           <nav aria-label="Tautan kaki">
-            <Link href="/cek">Cek tujuan</Link><Link href="/laporan">Laporan</Link><Link href="/peta">Peta</Link><Link href="/syarat">Syarat</Link><Link href="/privasi">Privasi</Link>
+            <Link href="/cek">Cek tujuan</Link>{checkGuides.map(guide => <Link key={guide.slug} href={guidePath(guide)}>Cek {guide.label}</Link>)}<Link href="/laporan">Laporan</Link><Link href="/peta">Peta</Link><Link href="/syarat">Syarat</Link><Link href="/privasi">Privasi</Link>
           </nav>
         </div>
       </footer>
