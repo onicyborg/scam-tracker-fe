@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertTriangle, ArrowRight, CircleHelp, Landmark, MessagesSquare, Phone, QrCode, Search, SearchCheck, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CircleHelp, MessagesSquare, Search, SearchCheck } from 'lucide-react';
+import { BankIcon, PhoneIcon, QrisIcon, WalletIcon } from '@/components/motion/animated-icons';
 import { QrInput } from '@/components/checker/qr-input';
 import { Button } from '@/components/ui/button';
 import { api, errorMessage, ApiError } from '@/lib/api';
@@ -14,10 +15,10 @@ import { SlideIndicator } from '@/components/motion/slide-indicator';
 import { PublicSources } from '@/components/checker/public-sources';
 
 export const checkTypes = [
-  { type: 'BANK', label: 'Rekening bank', short: 'Bank', icon: Landmark },
-  { type: 'WALLET', label: 'E-wallet', short: 'E-wallet', icon: Wallet },
-  { type: 'QRIS', label: 'QRIS', short: 'QRIS', icon: QrCode },
-  { type: 'PHONE', label: 'Nomor HP / WA', short: 'Nomor HP', icon: Phone },
+  { type: 'BANK', label: 'Rekening bank', short: 'Bank', icon: BankIcon },
+  { type: 'WALLET', label: 'E-wallet', short: 'E-wallet', icon: WalletIcon },
+  { type: 'QRIS', label: 'QRIS', short: 'QRIS', icon: QrisIcon },
+  { type: 'PHONE', label: 'Nomor HP / WA', short: 'Nomor HP', icon: PhoneIcon },
 ] as const;
 export type CheckType = typeof checkTypes[number]['type'];
 

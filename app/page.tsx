@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { LandingNav } from '@/components/motion/landing-nav';
-import { ArrowRight, BadgeCheck, Bell, FileDown, GitBranch, Map, MessagesSquare, Network, ScanSearch, ShieldCheck, Sparkles, Users, VenetianMask } from 'lucide-react';
+import { ArrowRight, BadgeCheck, GitBranch, Sparkles, Users, VenetianMask } from 'lucide-react';
+import { BellIcon, ChatIcon, FileDownIcon, MapIcon, MaskIcon, NetworkIcon, ScanIcon, ShieldCheckIcon } from '@/components/motion/animated-icons';
 import { BrandLink } from '@/components/brand-link';
 import { Checker } from '@/components/app/checker';
 import { BeforeAfter } from '@/components/marketing/before-after';
@@ -17,14 +18,14 @@ import './landing.css';
 
 const providers = ['BCA', 'BRI', 'BNI', 'Mandiri', 'BSI', 'CIMB Niaga', 'Permata', 'Danamon', 'BTN', 'SeaBank', 'Jago', 'GoPay', 'OVO', 'DANA', 'ShopeePay', 'LinkAja', 'QRIS', 'WhatsApp'];
 const features = [
-  { icon: ScanSearch, title: 'Cek tujuan tanpa login', text: 'Rekening, e-wallet, QRIS, dan nomor HP dicocokkan dengan laporan dan seluruh informasi di canvas.', wide: true },
-  { icon: Network, title: 'Intelligence scammer', text: 'Satu laporan jadi peta petunjuk. Komunitas menyambungkan rekening penampung, akun lain, dan lokasi pelaku.', wide: true, flagship: true },
-  { icon: MessagesSquare, title: 'Diskusi per laporan', text: 'Korban lain berbagi pengalaman serupa. Pesan bisa langsung dijadikan informasi di canvas.' },
-  { icon: VenetianMask, title: 'Persona anti-doxing', text: 'Kamu tampil dengan alias dan avatar samaran. Data diri disimpan terenkripsi.' },
-  { icon: FileDown, title: 'Ekspor PDF', text: 'Rangkuman laporan, canvas, dan sidik jari bukti untuk dibawa ke pihak berwajib.' },
-  { icon: Map, title: 'Peta otomatis', text: 'Titik peta muncul dari informasi lokasi di setiap laporan. Tidak perlu input manual.' },
-  { icon: Bell, title: 'Notifikasi', text: 'Tahu saat ada balasan, usulan informasi, atau keputusan moderator.' },
-  { icon: ShieldCheck, title: 'Akuntabel', text: 'Pelapor terverifikasi email, WhatsApp, dan data diri. Sanggahan terbuka bagi pihak yang disebut.' },
+  { icon: ScanIcon, title: 'Cek tujuan tanpa login', text: 'Rekening, e-wallet, QRIS, dan nomor HP dicocokkan dengan laporan dan seluruh informasi di canvas.', wide: true },
+  { icon: NetworkIcon, title: 'Intelligence scammer', text: 'Satu laporan jadi peta petunjuk. Komunitas menyambungkan rekening penampung, akun lain, dan lokasi pelaku.', wide: true, flagship: true },
+  { icon: ChatIcon, title: 'Diskusi per laporan', text: 'Korban lain berbagi pengalaman serupa. Pesan bisa langsung dijadikan informasi di canvas.' },
+  { icon: MaskIcon, title: 'Persona anti-doxing', text: 'Kamu tampil dengan alias dan avatar samaran. Data diri disimpan terenkripsi.' },
+  { icon: FileDownIcon, title: 'Ekspor PDF', text: 'Rangkuman laporan, canvas, dan sidik jari bukti untuk dibawa ke pihak berwajib.' },
+  { icon: MapIcon, title: 'Peta otomatis', text: 'Titik peta muncul dari informasi lokasi di setiap laporan. Tidak perlu input manual.' },
+  { icon: BellIcon, title: 'Notifikasi', text: 'Tahu saat ada balasan, usulan informasi, atau keputusan moderator.' },
+  { icon: ShieldCheckIcon, title: 'Akuntabel', text: 'Pelapor terverifikasi email, WhatsApp, dan data diri. Sanggahan terbuka bagi pihak yang disebut.' },
 ];
 const faqs = [
   ['Apakah hasil “belum ada laporan” berarti aman?', 'Tidak. Artinya belum ada laporan publik yang cocok. Pelaku sering berganti nomor, jadi tetap pastikan identitas penerima sebelum transfer.'],
@@ -90,7 +91,7 @@ export default async function Landing() {
               <p>Dari pengecekan sebelum bayar sampai dokumen untuk aparat, dalam satu alur yang sederhana.</p></Reveal>
             <SpotlightGroup className="st-bento">
               {features.map((f, i) => <Reveal key={f.title} as="article" delay={i * 60} variant="pop" className={'st-feature' + (f.wide ? ' is-wide' : '') + (f.flagship ? ' is-flagship' : '')}>
-                <div data-spotlight className="st-feature-inner">
+                <div data-spotlight data-icon-trigger className="st-feature-inner">
                   <span className="st-feature-icon"><f.icon className="size-5" /></span>
                   {f.flagship && <span className="st-badge">Unggulan</span>}
                   <h3>{f.title}</h3><p>{f.text}</p>
