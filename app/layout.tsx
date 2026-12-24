@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import 'sileo/styles.css';
+import { siteUrl } from '@/lib/seo';
 import './globals.css';
 import { AppToaster } from '@/components/app-toaster';
 import { NavigationProgress } from '@/components/motion/navigation-progress';
@@ -16,10 +17,11 @@ const mono = localFont({ variable: '--plex-mono', src: '../node_modules/@fontsou
 const description = 'Cek rekening, e-wallet, QRIS, dan nomor HP sebelum transfer. Laporan korban dan intelligence penipuan dari komunitas.';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://scamtracker.geats.web.id'),
+  metadataBase: new URL(siteUrl),
   title: { default: 'ScamTracker', template: '%s · ScamTracker' },
   description,
   applicationName: 'ScamTracker',
+  // Closed by default; pages that may appear in search results opt in with indexed() from lib/seo.
   robots: { index: false, follow: false },
   // Link previews in WhatsApp, Telegram and social apps. The image comes from app/opengraph-image.tsx.
   openGraph: { type: 'website', siteName: 'ScamTracker', locale: 'id_ID', title: 'ScamTracker · Cek dulu sebelum transfer', description, url: '/' },

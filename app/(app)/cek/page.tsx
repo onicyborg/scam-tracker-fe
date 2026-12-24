@@ -1,9 +1,11 @@
-import type { Metadata } from 'next';
 import { Lightbulb } from 'lucide-react';
 import { Checker } from '@/components/app/checker';
 import { Page, PageHeader } from '@/components/app/shell';
+import { GuideLinks } from '@/components/checker/guide-links';
+import { indexed } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'Cek tujuan transaksi' };
+export const metadata = indexed({ path: '/cek', title: 'Cek Penipu: Rekening, E-Wallet, QRIS, dan Nomor HP',
+  description: 'Cek rekening, e-wallet, QRIS, atau nomor HP tujuan sebelum transfer. Hasilnya dicocokkan dengan laporan penipuan dari komunitas, tanpa login.' });
 
 const tips = [
   'Cek rekening, e-wallet, QRIS, atau nomor HP penerima sebelum mentransfer.',
@@ -26,6 +28,7 @@ export default function CheckPage() {
           </ul>
         </aside>
       </div>
+      <GuideLinks title="Panduan per jenis tujuan" />
     </Page>
   );
 }

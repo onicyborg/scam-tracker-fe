@@ -1,6 +1,8 @@
 import { Page, PageHeader } from '@/components/app/shell';
+import { indexed } from '@/lib/seo';
 
-export const metadata = { title: 'Syarat & Ketentuan' };
+export const metadata = indexed({ path: '/syarat', title: 'Syarat & Ketentuan',
+  description: 'Aturan memakai ScamTracker: tanggung jawab pelapor, isi yang dilarang, moderasi, dan hak sanggah.' });
 
 export default function TermsPage() {
   return (
