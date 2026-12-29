@@ -11,6 +11,7 @@ import { ApiError, api, chatAccept, errorMessage, fileUrl, uploadFile } from '@/
 import { fileSize } from '@/lib/format';
 import type { Message, ReportDetail } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { EmojiPicker } from './emoji-picker';
 import type { useMessages } from './use-messages';
 
 type Pending = { key: string; file: File; preview?: string; status: 'uploading' | 'ready'; id?: string };
@@ -161,7 +162,7 @@ export function Discussion({ report, messages: state, onPropose, onFlag, signInH
       {canChat ? (
         <form onSubmit={send} className="border-t bg-background/40 p-3">
           {replyTo && <div className="mb-2 flex items-center justify-between gap-2 rounded-md border-l-2 border-primary bg-muted px-2 py-1.5 text-xs">
-            <span className="truncate">Membalas <strong>@{replyTo.author.alias}</strong>: {replyTo.body.slice(0, 80) || replyTo.attachment?.name}</span>
+            <span className="truncate">Membalas <strong>@{replyTo.author.alias}</strong>: {replyTo.body || replyTo.attachment?.name}</span>
             <button type="button" onClick={() => setReplyTo(undefined)} aria-label="Batal membalas"><X className="size-4" /></button></div>}
           {pending && <PendingCard pending={pending} onRemove={() => setPending(undefined)} />}
           <div className="flex items-end gap-2">
@@ -171,6 +172,7 @@ export function Discussion({ report, messages: state, onPropose, onFlag, signInH
             </button>
             <input ref={picker} type="file" className="sr-only" tabIndex={-1} aria-hidden="true" accept={chatAccept}
               onChange={event => { const files = Array.from(event.target.files ?? []); event.target.value = ''; void attach(files); }} />
+            <EmojiPicker input={input} onChange={setBody} />
             <label htmlFor="pesan" className="sr-only">Tulis pesan</label>
             <textarea id="pesan" ref={input} rows={1} maxLength={4000} value={body} onChange={event => setBody(event.target.value)} onKeyDown={keys} onPaste={paste}
               placeholder="Tulis pesan…" className="st-input min-h-11 max-h-40 flex-1 resize-none overflow-y-auto py-2.5 leading-snug" />
