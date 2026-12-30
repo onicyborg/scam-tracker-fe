@@ -57,6 +57,9 @@
 }
 
 html, body { overflow-x: clip; }
+/* Radix menus and dialogs lock scrolling by hiding body overflow and adding a scrollbar-wide margin. The page scrolls on
+   html, so its scrollbar stays and that margin would only push the content left. Wheel and touch stay blocked by Radix. */
+html body[data-scroll-locked] { overflow: visible !important; overflow-x: clip !important; margin-right: 0 !important; }
 .brand-link { display: inline-flex; align-items: center; gap: .62rem; width: fit-content; min-height: 44px; font-size: 1.2rem; font-weight: 730; letter-spacing: -.035em; }
 .brand-mark { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 9px; background: var(--brand-soft-teal); }
 .brand-name-accent { color: var(--primary); }
